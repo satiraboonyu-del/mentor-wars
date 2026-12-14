@@ -1,0 +1,43 @@
+# Campaign 02: THE RUNWAY QUEEN — design / prototype
+Status: draft, not wired to production. Preserves Campaign 1 and existing saves. 
+Playable standalone preview: prototypes/campaign2-runway.html (sample four-person team, two simulated opponents; download and open HTML). No network or existing save modifications.
+
+## Flow
+Opening fashion-show cutscene → interactive tutorial (3 test steps, separate from scores) → fitting room → five synchronized runway rounds → public scoreboard after round 2 → finale → rank 3/2/1 reveal → rewards → Safe Zone → Black Room → next Academy.
+Each round is one walk toward front of stage; no return walk. Each team runs simultaneously on its own device, server round barrier waits for every team to submit before the next walk. Solo uses AI; 2+AI and 3-human share identical rules.
+
+## Wardrobe
+One set of outfit + shoes per walk; five different outfits per team, no global exclusivity. Width in percentage points, speed and score multipliers:
+| Outfit | Tier | Width | Score | Speed | Special |
+|---|---|---:|---:|---:|---|
+| First Impression | Basic A |42|0.90|1.00| widest |
+| Elegant Muse | Basic B |38|0.96|1.00| smaller miss confidence loss |
+| City Icon | Advanced A |32|1.08|1.15| late-show wow |
+| Golden Hour | Advanced B |28|1.12|1.22| +4 on successful final pose |
+| Midnight Couture | Beyond A |23|1.20|1.38| high risk |
+| Diamond Empress | Beyond B |20|1.26|1.48| +4 wow in finale |
+| Phoenix Rising | Signature A |24|1.14|1.30| +8 on perfect walk |
+| The People's Queen | Signature B |26|1.10|1.25| fame above 50 widens gate |
+
+## Lineup
+5-member team: each once. 4-member team: each once in first four slots, finale is performer 1 or 2. Existing game starts with four members and eliminates one after Campaign 1; three-member team: all three first, round 4 repeats one member, finale repeats one of first two, nobody walks more than twice. This gives each team five scoring walks. No resurrecting eliminated contestants. SS/S preference: +3 width in slots 4–5 and -2 width in slot 1; other ranks neutral. Outfit difficulty and later slots give small wow bonus capped at 12 plus Diamond finale +4. Numbers are initial balance, subject to playtest.
+
+## Walk
+15 steps per walk. Centered green gate and bouncing marker. Walking skill (member s[3]), mentor runway, confidence (other[2]) affect gate/speed. Base gate 12–60%; speed bounded. On-time hit +10, one full bounce cycle without input freezes model and lowers confidence by 4 unless fame >=70 (other[0]); late hit in second cycle +9; miss or two cycles without input advances model +5 and reduces confidence by 6 (Elegant Muse 3). Hits restore confidence by 3. Show animated audience 10 signs. Perfect 10! only if all 15 steps earn 10; bonus +10, Phoenix extra +8. Score = rounded(sum steps × outfit multiplier + wow + perfect bonus + pose outcome), floor 0. No unlimited taps or retries. Prototype marker resets per step. Plan to test on real mobile and varying refresh rates.
+
+## Mentor interventions
+Three own skills per campaign, each once: support (speed ×0.8 for next 5 steps), cheer (gate +8 percentage points for 5 steps), focus (clear active sabotage, restore initial confidence). Third skill is proposed by designer. Attack: each team once per campaign, choose rival who is currently walking; speed ×1.22 for next 3 steps. No stacking two incoming attacks at once; reject if target already affected, with no charge. Server should accept target + round + next-step boundary, synchronize effects before next step. If target has finished or has fewer than 3 steps left, reject without charge. Prototype attacks use simulated rival scores; actual event delivery not implemented. No targeting judges/posing.
+
+## Final pose
+At catwalk end, optional risk popup; skip preserves points. Acting (s[2]) adjusts vertical tracking gate. Drag/keyboard to keep moving muscle emoji inside band for 5 sec. Light +8/-5 (62% tracking), dramatic +15/-9 (74%), full turn +25/-15 (84%). Wider band for high acting. Successful pose after perfect walk earns Super Perfect Walk label, not a separate bonus beyond pose and perfect bonuses. Golden Hour adds +4 on success. No return walk.
+
+## Rankings and progression
+At barrier after round 2 reveal both walks per team and cumulative totals, Perfect 10 badges. Keep later rounds private until final. Final reveal in rank 3→2→1 order, same suspense style as Campaign 1. Rewards stay 36k/30k/24k G; no inflation. Safe Zone = highest single walk score in each team (repeat performers do not have unfair total-score advantage); tie by perfect status, stable member ID. One protected member per team. Store server-computed safe IDs for this campaign only. Losing teams must nominate a different member; validation also applies to AI and timeout auto-picks. If a team has no eligible nominees in future seasons, define a separate rule before releasing; current roster sizes 3–4 always have alternatives. Campaign 2 should use Black Room exactly as Campaign 1 (including private brief/last plea and 15-second survivor reveal); then return to Academy with retained skills/fund, reset 2 class slots + 20 TP. Campaign 3 is not yet designed.
+
+## Integration plan / save safety
+Current V6.0 server has stage campaign, shots, round barrier and results, but uses photography for Campaign 2 and black() terminates at campaign >=2. Do not overwrite active old Campaign 2 rooms. Introduce per-room campaign variant/version set when entering the new Campaign 2 from Campaign 1; missing variant on an already-started Campaign 2 stays legacy. Store additive fields only: lineup per team, runway rounds (member ID, outfit ID, step outcomes, pose, effect usage), safe IDs, per-round readiness. Server computes score from validated step outcomes; don't accept arbitrary score. Event timing must be validated server-side; do not claim fully cheat-proof. Keep old shots/history and SQLite schema; extend history renderer for both event types. Add runway frontend route and server endpoints with no edits to Campaign 1 scoring, auctions, training, or old saves. Ensure rejoin doesn't duplicate reward, intervention, step or elimination. Coordinate with stability PR #1 (merge separately and rebase before integration). Test 2 humans + AI, 3 humans, solo, old/new saved rooms, timeout, interrupted requests, step/skill duplicate submission, and both AI/human judgment. Deploy only after review and backup.
+
+## Tests performed for preview
+- Node syntax check passed. Six assertions (valid lineup, duplicate outfit rejection, 15 perfect basic score, late is not perfect, Phoenix score, safe selection) passed.
+- Chromium: intro/tutorial/fitting/5 walks, timed 5s pose, intermediate scoreboard, final score and safe zone display. Walk timing forced through test code; not a human timing/play-balance test. No page errors in that run.
+- No production or multiplayer integration tests performed for this prototype. Sample roster only; 3/5 member lineups are design cases, not exposed in preview. Rival scores simulated at each walk completion, not live human sync. Basic 2D model and synthesized sound; not final audiovisual assets. Final scoreboard lists ranks in reverse order but not a complete suspense reveal; actual reward persistence and elimination not implemented.
