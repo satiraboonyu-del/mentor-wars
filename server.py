@@ -46,7 +46,7 @@ def settle(s):
     s['lotResult']=dict(id=p['id'],name=p['n'],w=w,price=l['price'],feed=l['feed'],ready=[],deadline=now()+12000);s['archive'].append({k:copy.deepcopy(v) for k,v in s['lotResult'].items() if k not in ('ready','deadline')});s['live']=None
 def advance_lot(s):s['index']+=1;s['lotResult']=None;lot(s)
 def training(s):
-    s['stage']='academy';s['shots']=[[] for _ in range(3)];s['round']=1
+    s.pop('campaignReady',None);s['stage']='academy';s['shots']=[[] for _ in range(3)];s['round']=1
     for t in s['teams']:
         t['tp']=20;t['classDone']=False;t['trainingDone']=False;t['log']=[];t['before']={'skills':{str(p['id']):p['s'][:] for p in t['members']},'fund':t['fund'],'tp':20}
         for p in t['members']:p['classes44']=0
@@ -87,7 +87,19 @@ def tick(s):
     return False
 def action(s,i,b):
     a=b.get('action');t=s['teams'][i];st=s['stage'];arg=b.get('value');
-    if a=='start':
+    if a=='restartcampaign':
+        require(st=='campaign' and s['campaign']==1 and i==0,'เฉพาะเจ้าของห้องที่อยู่ใน Campaign 1 ก่อนประกาศผล')
+        require(b.get('epoch',0)==s.get('campaignEpoch',0),'สถานะเปลี่ยนแล้ว กรุณาลองใหม่')
+        require(len(s['teams'])==3 and all(t['trainingDone'] for t in s['teams']),'ทีมยังฝึกไม่ครบ')
+        s['campaignEpoch']=s.get('campaignEpoch',0)+1
+        s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
+        s['round']=1;s['shots']=[[],[],[]];s.pop('botPending',None)
+        for t in s['teams']:
+            t.get('botMemory',{}).pop('1',None)
+    elif a=='campaignready':
+        require(st=='campaign' and 'campaignReady' in s and b.get('epoch',0)==s.get('campaignEpoch',0),'แคมเปญเปลี่ยนแล้ว')
+        if i not in s['campaignReady']:s['campaignReady'].append(i)
+    elif a=='start':
         require(st=='lobby' and i==0 and len(s['teams'])==human_limit(s),'จำนวนเมเทอร์จริงยังไม่ครบ');
         if human_limit(s)==2:add_bot(s)
         s['stage']='audition';s['ready']=[]
@@ -122,8 +134,13 @@ def action(s,i,b):
         require(st=='academy' and t['classDone'] and not t['trainingDone'] and t['tp']>=2);k=integer(b.get('skill'),0,5);p=next((p for p in t['members'] if p['id']==arg),None);require(p and p['s'][k]<100);p['s'][k]=min(100,p['s'][k]+(1 if p['s'][k]>=80 else 2));t['tp']-=2;t['log'].append(p['n']+' • Private '+str(k+1))
     elif a=='traindone':
         require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True
-        if all(t['trainingDone'] for t in s['teams']):s['stage']='campaign'
+        if all(t['trainingDone'] for t in s['teams']):
+            s['stage']='campaign'
+            if s.get('campaignSync') and s['campaign']==1:
+                s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
     elif a=='shot':
+        require(b.get('epoch',0)==s.get('campaignEpoch',0),'แคมเปญถูกเริ่มใหม่ กรุณารีเฟรช')
+        require('campaignReady' not in s or len(s['campaignReady'])==3,'รอทุกทีมพร้อม')
         require(st=='campaign' and b.get('campaign')==s['campaign'] and b.get('round')==s['round'] and len(s['shots'][i])==s['round']-1,'ส่งรอบนี้แล้วหรือไม่ตรงรอบ');r=arg;require(isinstance(r,dict) and any(p['n']==r.get('talent') for p in t['members']));require(type(r.get('success')) is bool);score=r.get('score');require(type(score) in (int,float) and math.isfinite(score) and 0<=score<= (600 if s['round']==5 else 300),'คะแนนผิดช่วง');pose=str(r.get('pose',''))[:40];s['shots'][i].append(dict(talent=r['talent'],pose=pose,success=r['success'],score=round(score,1),round=s['round']))
         if all(len(sh)==s['round'] for sh in s['shots']):
             if s['round']==5:results(s)
@@ -195,7 +212,7 @@ def bot_plan(s,i):
         elif t['tp']>=2 and any(p['s'][j]<100 for p in t['members'] for j in (2,4,5)):
             p,j=min(((p,j) for p in t['members'] for j in (2,4,5) if p['s'][j]<100),key=lambda x:x[0]['s'][x[1]]);cmd=dict(action='private',value=p['id'],skill=j);delay=350
         else:cmd=dict(action='traindone')
-    elif st=='campaign' and len(s['shots'][i])<s['round']:k=('shot',s['campaign'],s['round']);cmd=dict(action='botshot');delay=10000
+    elif st=='campaign' and ('campaignReady' not in s or len(s['campaignReady'])==3) and len(s['shots'][i])<s['round']:k=('shot',s['campaign'],s['round']);cmd=dict(action='botshot');delay=10000
     elif st=='blackroom':
         phase_=z['phase'];k=('black',s['campaign'],phase_);delay=3500
         if phase_=='prep' and i in z['losers'] and not any(n['ti']==i for n in z['nominees']):
@@ -220,7 +237,7 @@ def drive(s):
             s['botPending']={'key':key,'due':now()+delay};changed=True
         if now()>=s['botPending']['due']:
             s.pop('botPending',None)
-            if cmd['action']=='botshot':cmd=dict(action='shot',value=bot_shot(s,i,t),campaign=s['campaign'],round=s['round'])
+            if cmd['action']=='botshot':cmd=dict(action='shot',value=bot_shot(s,i,t),campaign=s['campaign'],round=s['round'],epoch=s.get('campaignEpoch',0))
             action(s,i,cmd);changed=True
     return changed
 
@@ -261,11 +278,11 @@ def dispatch(path,method,body=None,token=''):
             while True:
                 code=''.join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(6))
                 if not DB.execute('select 1 from rooms where code=?',(code,)).fetchone():break
-            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(mode=mode,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
+            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(mode=mode,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
-        if drive(s):bump(s)
+        if b.get('action')!='restartcampaign' and drive(s):bump(s)
         action(s,i,b);drive(s);bump(s);return view(s,i)
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
