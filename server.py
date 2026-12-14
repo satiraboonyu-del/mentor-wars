@@ -37,7 +37,9 @@ def remaining(s):
     owned={p['id'] for t in s['teams'] for p in t['members']};return [p for p in s['pool'] if p['id'] not in owned]
 def fill_turn(s):return next((i for i in s.get('fillOrder',[]) if len(s['teams'][i]['members'])<4),None)
 def lot(s):
-    if s['index']>=len(s['pool']) or all(len(t['members'])>=4 for t in s['teams']):
+    if all(len(t['members'])>=4 for t in s['teams']):
+        s['live']=None;s['lotResult']=None;training(s);return
+    if s['index']>=len(s['pool']):
         s['stage']='fill';s['fillOrder']=sorted(range(3),key=lambda i:(-s['teams'][i]['money'],i));s['live']=None;return
     s['stage']='auction';s['live']=dict(price=0,leader=-1,passed=[len(t['members'])>=4 or t['money']<100 for t in s['teams']],deadline=now()+45000,feed=[]);s['lotResult']=None
 def settle(s):
@@ -65,9 +67,11 @@ def black(s):
     s['stage']='blackroom';s['black']=dict(winner=s['results'][0]['teamIndex'],losers=[r['teamIndex'] for r in s['results'][1:]],nominees=[],phase='prep',deadline=now()+60000,ready=[])
 def phase(b,k,sec):b['phase']=k;b['deadline']=now()+sec*1000
 def eliminate(s,id):
-    b=s['black'];n=next(x for x in b['nominees'] if x['id']==id);t=s['teams'][n['ti']];p=next(x for x in t['members'] if x['id']==id);b['eliminated']={**n,'member':p};b['survivors']=[x for x in b['nominees'] if x['id']!=id];t['members']=[x for x in t['members'] if x['id']!=id];phase(b,'door',9)
+    b=s['black'];n=next(x for x in b['nominees'] if x['id']==id);t=s['teams'][n['ti']];p=next(x for x in t['members'] if x['id']==id);b['eliminated']={**n,'member':p,'memberIndex':t['members'].index(p)};b['survivors']=[x for x in b['nominees'] if x['id']!=id];t['members']=[x for x in t['members'] if x['id']!=id];phase(b,'door',9)
 def tick(s):
     n=now();st=s['stage']
+    if st=='fill' and fill_turn(s) is None and all(len(t['members'])==4 for t in s['teams']):
+        training(s);return True
     if st=='auction':
         l=s['live'];r=s.get('lotResult')
         if l and (n>=l['deadline'] or all(x or i==l['leader'] for i,x in enumerate(l['passed']))):settle(s);return True
@@ -224,6 +228,14 @@ def drive(s):
             action(s,i,cmd);changed=True
     return changed
 
+def redact_briefs(b,i):
+    # Keep full records in SQLite; remove other teams' private dialogue from API views.
+    if not b or i==b['winner']:return
+    for n in b.get('nominees',[])+b.get('survivors',[]):
+        if n['ti']!=i:n.pop('brief',None)
+    e=b.get('eliminated')
+    if e and e['ti']!=i:e.pop('brief',None)
+
 def view(s,i):
     v=copy.deepcopy(s);v.pop('botPending',None);v['mode']=s.get('mode','3human');v['humanLimit']=human_limit(s);v['me']=i;v['serverTime']=now()
     for j,t in enumerate(v['teams']):
@@ -246,7 +258,11 @@ def view(s,i):
         elif i!=z['winner']:z['nominees']=[]
         if z['phase']=='door':
             e=z.pop('eliminated',None);z.pop('survivors',None)
-            if e:v['teams'][e['ti']]['members'].append(e['member'])
+            if e:
+                roster=v['teams'][e['ti']]['members']
+                roster.insert(e.get('memberIndex',len(roster)),e['member'])
+    redact_briefs(z,i)
+    for b in v.get('blackArchive',[]):redact_briefs(b,i)
     return v
 def dispatch(path,method,body=None,token=''):
     """Shared HTTP request handler; also used in deterministic integration tests."""
