@@ -328,6 +328,14 @@ def live_index():
         ("if(token!==roundToken)return;fx(ok?'success':'fail');", "if(token!==roundToken)return;w.style.transform='rotate('+(current+arc)+'deg)';fx(ok?'success':'fail');"),
     ):
         html=html.replace(before,after,1)
+    # Auto-advance photo result cards after seven seconds, including manual skip.
+    for before, after in (
+        ('function roundResults(){', "function photoAutoNext22(b,go){if(!b||b.dataset.autoNext22)return;b.dataset.autoNext22='1';let token=roundToken,round=S.round,label=b.textContent,deadline=performance.now()+7000,done=false,timer;let bar=document.createElement('progress');bar.max=7000;bar.value=7000;bar.setAttribute('aria-label','เวลาถึงรอบถัดไป');bar.style.cssText='display:block;width:100%;height:7px;margin:8px 0 2px;accent-color:#efd092';b.insertAdjacentElement('afterend',bar);function valid(){return !done&&b.isConnected&&token===roundToken&&round===S.round}function finish(){if(!valid())return;done=true;clearTimeout(timer);b.disabled=true;go()}function tick(){if(!valid())return;let left=Math.max(0,deadline-performance.now());bar.value=left;b.textContent=label+' • '+Math.ceil(left/1000)+' วิ';if(!left)finish();else timer=setTimeout(tick,Math.min(100,left))}b.onclick=finish;tick()}function roundResults(){"),
+        ("$('next').onclick=()=>{modal.innerHTML='';if(S.round===5){final();return;}S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>t.ready=false);if([2,5].includes(S.round))roundDrama();else choose();};}", "photoAutoNext22($('next'),()=>{modal.innerHTML='';if(S.round===5){final();return;}S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>t.ready=false);if([2,5].includes(S.round))roundDrama();else choose();});}"),
+        ("function mpUnlock(){let b=$('mpNext');if(!b||S.round>=5)return;b.disabled=false;$('mpWait').textContent='ทุกทีมส่งคะแนนแล้ว';b.onclick=()=>{modal.innerHTML='';S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>{t.ready=false;t.done=false});if([2,5].includes(S.round))roundDrama();else choose();};}", "function mpUnlock(){let b=$('mpNext');if(!b||S.round>=5||b.dataset.autoNext22)return;b.disabled=false;$('mpWait').textContent='ทุกทีมส่งคะแนนแล้ว';photoAutoNext22(b,()=>{modal.innerHTML='';S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>{t.ready=false;t.done=false});if([2,5].includes(S.round))roundDrama();else choose();});}"),
+    ):
+        require(html.count(before)==1,'Photo auto-next anchor mismatch')
+        html=html.replace(before,after,1)
     if '<script src="/multiplayer.js"></script>' not in html:
         old='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
         require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')
