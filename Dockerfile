@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY recovery.html index.html multiplayer.js server.py rules.json runway.py runway-network.js ./
+COPY recovery.html recovery_lobby.py index.html multiplayer.js server.py rules.json runway.py runway-network.js ./
 COPY prototypes/campaign2-runway.html ./prototypes/
 ENV PYTHONUNBUFFERED=1
 CMD ["python", "server.py"]
