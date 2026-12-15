@@ -294,9 +294,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u=urlparse(self.path)
         if u.path=='/api/state':self.api('GET');return
-        files={'/':'index.html','/index.html':'index.html','/multiplayer.js':'multiplayer.js'}
+        files={'/':'index.html','/index.html':'index.html','/multiplayer.js':'multiplayer.js','/v22':'Mentor-Wars-V22.html','/v22/':'Mentor-Wars-V22.html','/Mentor-Wars-V22.html':'Mentor-Wars-V22.html'}
         if u.path not in files:self.send_error(404);return
-        p=ROOT/files[u.path];d=p.read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8' if p.suffix=='.html' else 'text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
+        p=ROOT/files[u.path];d=p.read_bytes()
+        v22=p.name=='Mentor-Wars-V22.html'
+        if v22:
+            # Preserve the original upload; isolate standalone V22 saves on the shared origin.
+            d=d.replace(b"const KEY='mw-season39';",b"const KEY='mw-season39-v22';",1).replace(b"'mentorWarsMentorName'",b"'mentorWarsMentorName-v22'")
+        self.send_response(200)
+        self.send_header('Content-Type','text/html; charset=utf-8' if p.suffix=='.html' else 'text/javascript; charset=utf-8')
+        if v22:self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
     def do_POST(self):
         try:
             size=int(self.headers.get('Content-Length',0));require(0<size<100000);b=json.loads(self.rfile.read(size));self.api('POST',b)
