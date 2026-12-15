@@ -1,5 +1,5 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY . .
-ENV PYTHONUNBUFFERED=1
-CMD ["python", "server.py"]
+COPY index.html /app/index.html
+ENV PORT=8000
+CMD ["sh", "-c", "python -m http.server \"$PORT\" --bind 0.0.0.0"]
