@@ -1,6 +1,7 @@
 """MENTOR WARS room server, Python 3.10+; standard library only."""
 import json, sqlite3, threading, time, random, secrets, string, os, math, copy
 import runway as rw
+import recovery_lobby as recovery
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
@@ -99,15 +100,10 @@ def tick(s):
 def action(s,i,b):
     a=b.get('action');t=s['teams'][i];st=s['stage'];arg=b.get('value');
     if st=='runway':rw.action(s,i,b,now());return
-    if a=='restartcampaign':
-        require(st=='campaign' and s['campaign']==1 and i==0,'เฉพาะเจ้าของห้องใน Campaign 1')
-        require(b.get('epoch',0)==s.get('campaignEpoch',0),'สถานะเปลี่ยนแล้ว')
-        require(len(s['teams'])==3 and all(t['trainingDone'] for t in s['teams']),'ทีมยังฝึกไม่ครบ')
-        s['campaignEpoch']=s.get('campaignEpoch',0)+1
-        s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
-        s['round']=1;s['shots']=[[],[],[]];s.pop('botPending',None)
-        for t in s['teams']:t.get('botMemory',{}).pop('1',None)
-    elif a=='campaignready':
+    if a in recovery.ACTIONS:
+        recovery.action(s,i,b,now(),require);return
+    require(not recovery.paused(s),'ห้องกำลังกู้คืน กรุณาเปิด /recover')
+    if a=='campaignready':
         require(st=='campaign' and 'campaignReady' in s and b.get('epoch',0)==s.get('campaignEpoch',0),'แคมเปญเปลี่ยนแล้ว')
         if i not in s['campaignReady']:s['campaignReady'].append(i)
     elif a=='start':
@@ -240,6 +236,8 @@ def bot_plan(s,i):
     return (list(k),cmd,delay) if k else None
 
 def drive(s):
+    handled,changed=recovery.drive(s,now())
+    if handled:return changed
     if s['stage']=='runway':
         changed=rw.drive(s,now())
         if s['runway']['phase']=='complete':black(s);return True
@@ -295,6 +293,7 @@ def view(s,i):
     redact_briefs(z,i)
     for b in v.get('blackArchive',[]):redact_briefs(b,i)
     rw.redact(v,s,i)
+    recovery.redact(v,s,now())
     return v
 def dispatch(path,method,body=None,token=''):
     """Shared HTTP request handler; also used in deterministic integration tests."""
@@ -313,7 +312,7 @@ def dispatch(path,method,body=None,token=''):
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
-        if b.get('action')!='restartcampaign' and drive(s):bump(s)
+        if b.get('action') not in recovery.ACTIONS and drive(s):bump(s)
         action(s,i,b);drive(s);bump(s);return view(s,i)
 def live_index():
     # Main index is the V22 upload with isolated solo key. Inject adapter once for Python service.
