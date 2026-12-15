@@ -1,21 +1,26 @@
-# MENTOR WARS / LIVE 22
+# MENTOR WARS LIVE V22 — Multiplayer integration candidate
 
-ชุดเว็บเล่นเดี่ยว V22 จากไฟล์ต้นฉบับ Mentor-Wars-V22(1).html รวมภาพและมินิเกมใน index.html แล้ว ไม่ต้อง build หรือ install dependencies เพิ่ม
+## เปิดเล่น
+- Railway / Python server: `python3 server.py` (Python 3.10+), เปิด `http://localhost:8000` หรือโดเมน Railway ของบริการเดิม
+- Docker: ใช้ Dockerfile ที่ให้มา; PORT ของ Railway ถูกอ่านอัตโนมัติ
+- GitHub Pages เปิด `index.html` แบบเล่นเดี่ยวเท่านั้น เนื่องจาก Pages ไม่รัน Python/SQLite
+- กด Multiplayer → สร้างห้อง 2 คน + AI หรือ 3 คนจริง → ส่งรหัสให้เพื่อน → เริ่มซีซัน
+- ใช้ URL `/` หรือ `/v22` สำหรับเวอร์ชันออนไลน์; API เดิมยังใช้ `/api/*`
 
-## GitHub Pages
-1. แตก ZIP แล้วสร้าง repository ใหม่ (แนะนำแยกจากเกม Multiplayer เดิม)
-2. Upload files: อัปโหลดไฟล์ใน ZIP ไปที่ root ของ repository (รวม .nojekyll หากสะดวก)
-3. Commit changes แล้วไป Settings > Pages > Deploy from a branch > main > / (root) > Save
-4. เปิด URL ที่ GitHub Pages แสดงหลัง deploy สำเร็จ
+## Autosave / Resume
+- เซิร์ฟเวอร์ commit SQLite ทุกครั้งที่สถานะห้องเปลี่ยน (ประมูล, Academy, ส่งคะแนน, Runway, ห้องดำ) พร้อม WAL และ synchronous FULL
+- เบราว์เซอร์บันทึก token ห้องไว้ใน localStorage แยกจากเซฟเล่นเดี่ยว และรองรับอ่าน token เวอร์ชันเก่า `mw59-room` ถ้ายังไม่มี `mw22-room` บนออริจินเดียวกัน
+- กด Multiplayer → กลับเข้าห้องล่าสุด; กู้จังหวะกดกลางมินิเกมไม่ได้ทั้งหมด แต่คะแนนที่เซิร์ฟเวอร์รับแล้วไม่ต้องส่งใหม่
+- **Railway ต้องมี Persistent Volume**: ตรวจค่า `MW_DB` และ Volume เดิมก่อน; หากมีเซฟเดิม ให้สำรองและคงพาธเดิม ห้ามย้าย DB โดยไม่คัดลอกข้อมูลอย่างถูกต้อง ถ้าบริการใหม่ให้ mount Volume ที่ `/data` และตั้ง `MW_DB=/data/rooms.sqlite3` ตั้งแต่เริ่มใช้งาน
+- ไม่แนบ DB/token จริงใน ZIP หรือ GitHub; GitHub เก็บโค้ด ไม่ใช่เซฟห้อง
+- ใช้ server instance เดียว (SQLite และ in-process lock)
 
-## เล่นในเครื่อง
-เปิด index.html ในเบราว์เซอร์ หรือรัน `python3 -m http.server 8000` ในโฟลเดอร์นี้ แล้วเปิด http://localhost:8000
-
-## Railway
-สร้าง service แยก เชื่อม repository ใหม่ ใช้ Dockerfile ที่ให้มา (อ่าน PORT จาก environment) แล้วสร้าง public domain หากต้องการ ห้ามแทนที่ service Multiplayer เดิมโดยไม่ตรวจสอบ
-
-## ขอบเขต
-- แยก localStorage เป็น mw-season39-v22 และ mentorWarsMentorName-v22 เพื่อไม่ทับเซฟเก่าบน origin เดียวกัน
-- ไม่ได้รวม Backend Multiplayer, ไม่ย้ายเซฟหรือห้องเดิม และไม่ได้ deploy จริง
-- หากต้องการใช้กับ repository เดิมผ่าน /v22 โดยเก็บ Multiplayer ให้ใช้ PR #4: https://github.com/satiraboonyu-del/mentor-wars/pull/4 แทนการทับไฟล์ index.html หรือ Dockerfile ด้วย ZIP นี้
-- Node syntax check ผ่าน; ทดสอบหน้าเปิดเกม Chromium ด้วย set_content และ localStorage จำลอง ไม่ใช่การทดสอบออนไลน์ทั้งซีซัน
+## ขอบเขตและการทดสอบ
+- โหมดเดี่ยว V22 คงไว้; HTTP server เพิ่มปุ่ม Multiplayer และโหลด adapter โดยไม่แก้ไฟล์ HTML ต้นฉบับ
+- ห้องใหม่มี Campaign 2 Runway; ห้องเก่าที่ไม่มี runwayV6 ใช้กติกา Campaign 2 เดิม
+- รองรับ host recovery / synchronized Campaign 1 start; ไม่ได้ทดสอบครบทุกหน้าจอกับผู้เล่นจริง
+- `python3 test_runway.py` — state machine 4 tests
+- `python3 test_autosave.py` — ทดสอบ restart process และกู้เซฟห้อง
+- `python3 test_v22_browser.py` — smoke test โดย Playwright + Chromium; จำลอง HTTP transport; ยังไม่ยืนยัน full season บน Railway
+- คะแนนมินิเกมมาจาก client และตรวจรูปแบบฝั่ง server ไม่ใช่ anti-cheat สมบูรณ์
+- สาขาทดสอบ ไม่ merge/deploy อัตโนมัติจนกว่าจะตรวจสอบระบบจริงและ Volume

@@ -1,12 +1,16 @@
 """MENTOR WARS room server, Python 3.10+; standard library only."""
 import json, sqlite3, threading, time, random, secrets, string, os, math, copy
+import runway as rw
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 ROOT=Path(__file__).resolve().parent
 DATA=json.loads((ROOT/'rules.json').read_text())
 LOCK=threading.RLock()
-DB=sqlite3.connect(os.environ.get('MW_DB',str(ROOT/'rooms.sqlite3')),check_same_thread=False)
+DB_PATH=Path(os.environ.get('MW_DB',str(ROOT/'rooms.sqlite3')))
+DB_PATH.parent.mkdir(parents=True,exist_ok=True)
+DB=sqlite3.connect(str(DB_PATH),check_same_thread=False,timeout=15)
+DB.execute('PRAGMA journal_mode=WAL');DB.execute('PRAGMA synchronous=FULL')
 DB.execute('create table if not exists rooms(code text primary key, state text not null)'); DB.commit()
 def now(): return int(time.time()*1000)
 def require(ok,msg='คำสั่งไม่ถูกต้องหรือไม่ถึงคิว'): 
@@ -37,7 +41,9 @@ def remaining(s):
     owned={p['id'] for t in s['teams'] for p in t['members']};return [p for p in s['pool'] if p['id'] not in owned]
 def fill_turn(s):return next((i for i in s.get('fillOrder',[]) if len(s['teams'][i]['members'])<4),None)
 def lot(s):
-    if s['index']>=len(s['pool']) or all(len(t['members'])>=4 for t in s['teams']):
+    if all(len(t['members'])>=4 for t in s['teams']):
+        s['live']=None;s['lotResult']=None;training(s);return
+    if s['index']>=len(s['pool']):
         s['stage']='fill';s['fillOrder']=sorted(range(3),key=lambda i:(-s['teams'][i]['money'],i));s['live']=None;return
     s['stage']='auction';s['live']=dict(price=0,leader=-1,passed=[len(t['members'])>=4 or t['money']<100 for t in s['teams']],deadline=now()+45000,feed=[]);s['lotResult']=None
 def settle(s):
@@ -46,7 +52,7 @@ def settle(s):
     s['lotResult']=dict(id=p['id'],name=p['n'],w=w,price=l['price'],feed=l['feed'],ready=[],deadline=now()+12000);s['archive'].append({k:copy.deepcopy(v) for k,v in s['lotResult'].items() if k not in ('ready','deadline')});s['live']=None
 def advance_lot(s):s['index']+=1;s['lotResult']=None;lot(s)
 def training(s):
-    s.pop('campaignReady',None);s['stage']='academy';s['shots']=[[] for _ in range(3)];s['round']=1
+    s['stage']='academy';s['shots']=[[] for _ in range(3)];s['round']=1;s.pop('campaignReady',None)
     for t in s['teams']:
         t['tp']=20;t['classDone']=False;t['trainingDone']=False;t['log']=[];t['before']={'skills':{str(p['id']):p['s'][:] for p in t['members']},'fund':t['fund'],'tp':20}
         for p in t['members']:p['classes44']=0
@@ -61,13 +67,18 @@ def results(s):
 def average(s,i,p):
     shots=[x for h in s['history'] for r in h['results'] if r['teamIndex']==i for x in r['shots'] if x['talent']==p['n']];return sum(x['score'] for x in shots)/len(shots) if shots else sum(p['s'])/6*.7
 def black(s):
-    if s['campaign']>=2:s['stage']='done';return
+    if s['campaign']>=2 and not (s.get('runwayV6') and s['campaign']==2):s['stage']='done';return
     s['stage']='blackroom';s['black']=dict(winner=s['results'][0]['teamIndex'],losers=[r['teamIndex'] for r in s['results'][1:]],nominees=[],phase='prep',deadline=now()+60000,ready=[])
+def eligible(s,i):
+    safe=s.get('runway',{}).get('safeIds',[])
+    return [p for p in s['teams'][i]['members'] if not safe or p['id']!=safe[i]]
 def phase(b,k,sec):b['phase']=k;b['deadline']=now()+sec*1000
 def eliminate(s,id):
-    b=s['black'];n=next(x for x in b['nominees'] if x['id']==id);t=s['teams'][n['ti']];p=next(x for x in t['members'] if x['id']==id);b['eliminated']={**n,'member':p};b['survivors']=[x for x in b['nominees'] if x['id']!=id];t['members']=[x for x in t['members'] if x['id']!=id];phase(b,'door',9)
+    b=s['black'];n=next(x for x in b['nominees'] if x['id']==id);t=s['teams'][n['ti']];p=next(x for x in t['members'] if x['id']==id);b['eliminated']={**n,'member':p,'memberIndex':t['members'].index(p)};b['survivors']=[x for x in b['nominees'] if x['id']!=id];t['members']=[x for x in t['members'] if x['id']!=id];phase(b,'door',9)
 def tick(s):
     n=now();st=s['stage']
+    if st=='fill' and fill_turn(s) is None and all(len(t['members'])==4 for t in s['teams']):
+        training(s);return True
     if st=='auction':
         l=s['live'];r=s.get('lotResult')
         if l and (n>=l['deadline'] or all(x or i==l['leader'] for i,x in enumerate(l['passed']))):settle(s);return True
@@ -77,7 +88,7 @@ def tick(s):
         if k=='prep' and n>=b['deadline']:
             for i in b['losers']:
                 if not any(x['ti']==i for x in b['nominees']):
-                    p=min(s['teams'][i]['members'],key=lambda p:(average(s,i,p),p['id']));b['nominees'].append(dict(ti=i,id=p['id'],brief=0))
+                    p=min(eligible(s,i),key=lambda p:(average(s,i,p),p['id']));b['nominees'].append(dict(ti=i,id=p['id'],brief=0))
             phase(b,'throne',5);return True
         if k=='throne' and n>=b['deadline']:phase(b,'pleas',60);return True
         if k=='pleas' and n>=b['deadline']:phase(b,'judge',60);return True
@@ -87,15 +98,15 @@ def tick(s):
     return False
 def action(s,i,b):
     a=b.get('action');t=s['teams'][i];st=s['stage'];arg=b.get('value');
+    if st=='runway':rw.action(s,i,b,now());return
     if a=='restartcampaign':
-        require(st=='campaign' and s['campaign']==1 and i==0,'เฉพาะเจ้าของห้องที่อยู่ใน Campaign 1 ก่อนประกาศผล')
-        require(b.get('epoch',0)==s.get('campaignEpoch',0),'สถานะเปลี่ยนแล้ว กรุณาลองใหม่')
+        require(st=='campaign' and s['campaign']==1 and i==0,'เฉพาะเจ้าของห้องใน Campaign 1')
+        require(b.get('epoch',0)==s.get('campaignEpoch',0),'สถานะเปลี่ยนแล้ว')
         require(len(s['teams'])==3 and all(t['trainingDone'] for t in s['teams']),'ทีมยังฝึกไม่ครบ')
         s['campaignEpoch']=s.get('campaignEpoch',0)+1
         s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
         s['round']=1;s['shots']=[[],[],[]];s.pop('botPending',None)
-        for t in s['teams']:
-            t.get('botMemory',{}).pop('1',None)
+        for t in s['teams']:t.get('botMemory',{}).pop('1',None)
     elif a=='campaignready':
         require(st=='campaign' and 'campaignReady' in s and b.get('epoch',0)==s.get('campaignEpoch',0),'แคมเปญเปลี่ยนแล้ว')
         if i not in s['campaignReady']:s['campaignReady'].append(i)
@@ -135,9 +146,10 @@ def action(s,i,b):
     elif a=='traindone':
         require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True
         if all(t['trainingDone'] for t in s['teams']):
-            s['stage']='campaign'
-            if s.get('campaignSync') and s['campaign']==1:
-                s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
+            if s.get('runwayV6') and s['campaign']==2:rw.start(s,now())
+            else:
+                s['stage']='campaign'
+                if s.get('campaignSync') and s['campaign']==1:s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
     elif a=='shot':
         require(b.get('epoch',0)==s.get('campaignEpoch',0),'แคมเปญถูกเริ่มใหม่ กรุณารีเฟรช')
         require('campaignReady' not in s or len(s['campaignReady'])==3,'รอทุกทีมพร้อม')
@@ -146,7 +158,7 @@ def action(s,i,b):
             if s['round']==5:results(s)
             else:s['round']+=1
     elif a=='nominate':
-        z=s['black'];require(st=='blackroom' and z['phase']=='prep' and i in z['losers'] and not any(x['ti']==i for x in z['nominees']));require(any(p['id']==arg for p in t['members']));z['nominees'].append(dict(ti=i,id=arg,brief=integer(b.get('brief'),0,9)))
+        z=s['black'];require(st=='blackroom' and z['phase']=='prep' and i in z['losers'] and not any(x['ti']==i for x in z['nominees']));require(any(p['id']==arg for p in eligible(s,i)),'สมาชิก Safe Zone ห้ามส่งเข้าห้องดำ');z['nominees'].append(dict(ti=i,id=arg,brief=integer(b.get('brief'),0,9)))
         if len(z['nominees'])==2:phase(z,'throne',5)
     elif a=='pleasdone':
         z=s['black'];require(st=='blackroom' and z['phase']=='pleas' and i==z['winner']);phase(z,'judge',60)
@@ -154,7 +166,10 @@ def action(s,i,b):
         z=s['black'];require(st=='blackroom' and z['phase']=='judge' and i==z['winner'] and any(x['id']==arg for x in z['nominees']));eliminate(s,arg)
     elif a=='survivornext':
         z=s['black'];require(st=='blackroom' and z['phase']=='survivor' and now()>=z['deadline'] and i not in z['ready']);z['ready'].append(i)
-        if len(z['ready'])==3:s['blackArchive'].append(z);s['black']=None;s['campaign']+=1;training(s)
+        if len(z['ready'])==3:
+            s['blackArchive'].append(z);s['black']=None
+            if s.get('runwayV6') and s['campaign']==2:s['stage']='done'
+            else:s['campaign']+=1;training(s)
     else:raise ValueError('คำสั่งไม่รองรับ')
 def human_limit(s):return 2 if s.get('mode')=='2ai' else 3
 
@@ -216,7 +231,7 @@ def bot_plan(s,i):
     elif st=='blackroom':
         phase_=z['phase'];k=('black',s['campaign'],phase_);delay=3500
         if phase_=='prep' and i in z['losers'] and not any(n['ti']==i for n in z['nominees']):
-            p=min(t['members'],key=lambda p:(average(s,i,p),strength(p)));cmd=dict(action='nominate',value=p['id'],brief=random.randrange(10))
+            p=min(eligible(s,i),key=lambda p:(average(s,i,p),strength(p)));cmd=dict(action='nominate',value=p['id'],brief=random.randrange(10))
         elif phase_=='pleas' and i==z['winner']:cmd=dict(action='pleasdone');delay=5000
         elif phase_=='judge' and i==z['winner']:
             n=min(z['nominees'],key=lambda x:average(s,x['ti'],next(p for p in s['teams'][x['ti']]['members'] if p['id']==x['id'])));cmd=dict(action='eliminate',value=n['id']);delay=6500
@@ -225,6 +240,10 @@ def bot_plan(s,i):
     return (list(k),cmd,delay) if k else None
 
 def drive(s):
+    if s['stage']=='runway':
+        changed=rw.drive(s,now())
+        if s['runway']['phase']=='complete':black(s);return True
+        return changed
     changed=tick(s)
     for i,t in enumerate(s['teams']):
         if not t.get('ai'):continue
@@ -240,6 +259,13 @@ def drive(s):
             if cmd['action']=='botshot':cmd=dict(action='shot',value=bot_shot(s,i,t),campaign=s['campaign'],round=s['round'],epoch=s.get('campaignEpoch',0))
             action(s,i,cmd);changed=True
     return changed
+
+def redact_briefs(b,i):
+    if not b or i==b['winner']:return
+    for n in b.get('nominees',[])+b.get('survivors',[]):
+        if n['ti']!=i:n.pop('brief',None)
+    e=b.get('eliminated')
+    if e and e['ti']!=i:e.pop('brief',None)
 
 def view(s,i):
     v=copy.deepcopy(s);v.pop('botPending',None);v['mode']=s.get('mode','3human');v['humanLimit']=human_limit(s);v['me']=i;v['serverTime']=now()
@@ -263,7 +289,12 @@ def view(s,i):
         elif i!=z['winner']:z['nominees']=[]
         if z['phase']=='door':
             e=z.pop('eliminated',None);z.pop('survivors',None)
-            if e:v['teams'][e['ti']]['members'].append(e['member'])
+            if e:
+                roster=v['teams'][e['ti']]['members']
+                roster.insert(e.get('memberIndex',len(roster)),e['member'])
+    redact_briefs(z,i)
+    for b in v.get('blackArchive',[]):redact_briefs(b,i)
+    rw.redact(v,s,i)
     return v
 def dispatch(path,method,body=None,token=''):
     """Shared HTTP request handler; also used in deterministic integration tests."""
@@ -278,12 +309,22 @@ def dispatch(path,method,body=None,token=''):
             while True:
                 code=''.join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(6))
                 if not DB.execute('select 1 from rooms where code=?',(code,)).fetchone():break
-            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(mode=mode,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
+            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=os.environ.get('MW_RUNWAY','1')!='0',mode=mode,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
         if b.get('action')!='restartcampaign' and drive(s):bump(s)
         action(s,i,b);drive(s);bump(s);return view(s,i)
+def live_index():
+    # Main index is the V22 upload with isolated solo key. Inject adapter once for Python service.
+    html=(ROOT/'index.html').read_text(encoding='utf-8')
+    if '<script src="/multiplayer.js"></script>' not in html:
+        old='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
+        require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')
+        html=html.replace(old,'<button onclick="mpOpen()">🌐 Multiplayer</button>'+old,1)
+        html=html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
+    return html
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def reply(self,code,obj):
@@ -294,9 +335,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u=urlparse(self.path)
         if u.path=='/api/state':self.api('GET');return
-        files={'/':'index.html','/index.html':'index.html','/multiplayer.js':'multiplayer.js'}
+        if u.path=='/runway':
+            p=ROOT/'prototypes/campaign2-runway.html';d=p.read_text().replace('</body>','<script src="/runway-network.js"></script></body>').encode('utf-8');self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d);return
+        files={'/':'index.html','/index.html':'index.html','/v22':'index.html','/v22/':'index.html','/multiplayer.js':'multiplayer.js','/runway-network.js':'runway-network.js','/Mentor-Wars-V22.html':'index.html'}
         if u.path not in files:self.send_error(404);return
-        p=ROOT/files[u.path];d=p.read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8' if p.suffix=='.html' else 'text/javascript; charset=utf-8');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
+        p=ROOT/files[u.path];d=live_index().encode('utf-8') if p.name=='index.html' else p.read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8' if p.suffix=='.html' else 'text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
     def do_POST(self):
         try:
             size=int(self.headers.get('Content-Length',0));require(0<size<100000);b=json.loads(self.rfile.read(size));self.api('POST',b)
