@@ -38,3 +38,11 @@
 - AI ไม่เข้าแทนผู้เล่นจริงที่หลุดโดยอัตโนมัติ
 
 ทดสอบโหมด 2+AI: `python3 test_two_ai.py` (ไม่ต้องติดตั้งแพ็กเกจเพิ่ม) และ `python3 test_two_ai_browser.py` (ต้องติดตั้ง Playwright และ Chromium)
+
+## Mentor Wars LIVE 22 (standalone)
+- ไฟล์ `Mentor-Wars-V22.html` เป็นไฟล์ต้นฉบับที่ผู้ใช้ส่งมา มีภาพและมินิเกมฝังในไฟล์เดียว ไม่ต้อง build เพิ่ม
+- เมื่อ deploy สาขาที่มีการเปลี่ยนแปลงนี้ เปิด `/v22` หรือ `/v22/` ต่อท้ายโดเมน Railway เดิม (รวมถึง `/Mentor-Wars-V22.html`)
+- `/` และ `/index.html` ยังใช้เกม Multiplayer เดิม และ API/SQLite ไม่เปลี่ยน
+- V22 เป็นโหมดเล่นเดี่ยว/Developer Mode; ยังไม่เชื่อม `multiplayer.js` หรือ API ห้องเดิม ไม่สามารถย้ายห้องออนไลน์เดิมมาเล่น V22 ได้โดยตรง
+- เซิร์ฟเวอร์แยกชื่อ localStorage ของ V22 เป็น `mw-season39-v22` และ `mentorWarsMentorName-v22` เฉพาะ HTTP response เพื่อไม่ทับเซฟเก่า; ไฟล์ต้นฉบับใน Git ไม่ถูกแก้ไข การเปิดไฟล์ต้นฉบับโดยตรงไม่ได้ใช้การแยกชื่อดังกล่าว
+- ทดสอบเส้นทางด้วย `python3 test_v22_entry.py`.
