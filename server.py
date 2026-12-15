@@ -318,6 +318,16 @@ def dispatch(path,method,body=None,token=''):
 def live_index():
     # Main index is the V22 upload with isolated solo key. Inject adapter once for Python service.
     html=(ROOT/'index.html').read_text(encoding='utf-8')
+    # The embedded photo game uses milliseconds; speed is degrees per millisecond.
+    # Keep braking bounded and let the deadline fire even if animation frames pause.
+    for before, after in (
+        ("ms=3000*arc/speed", "ms=3000"),
+        ("let done=false,begin=performance.now(),raf;", "let done=false,begin=performance.now(),raf,autoStop;"),
+        ("raf=requestAnimationFrame(animate);},1100);function stop()", "autoStop=setTimeout(stop,duration*1000);raf=requestAnimationFrame(animate);},1100);function stop()"),
+        ("clearTimeout(start);cancelAnimationFrame(raf);", "clearTimeout(start);clearTimeout(autoStop);cancelAnimationFrame(raf);"),
+        ("if(token!==roundToken)return;fx(ok?'success':'fail');", "if(token!==roundToken)return;w.style.transform='rotate('+(current+arc)+'deg)';fx(ok?'success':'fail');"),
+    ):
+        html=html.replace(before,after,1)
     if '<script src="/multiplayer.js"></script>' not in html:
         old='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
         require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')
