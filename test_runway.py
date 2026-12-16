@@ -94,7 +94,7 @@ class Tests(unittest.TestCase):
         for _ in range(4):self.advance(65000)
         s=self.get();self.assertEqual(s['black']['phase'],'survivor');self.assertNotIn(s['black']['eliminated']['id'],safe);self.advance(16000)
         for i in range(3):self.act(i,'survivornext')
-        self.assertEqual(self.get()['stage'],'done');self.assertEqual(sum(len(t['members']) for t in self.get()['teams']),10)
+        self.assertEqual(self.get()['stage'],'academy');self.assertEqual(sum(len(t['members']) for t in self.get()['teams']),10)
     def test_two_ai_timeouts_and_rejoin(self):
         self.create('2ai');s=self.legacy_campaign();self.assertEqual(s['stage'],'runway');self.advance(121000);self.assertEqual(self.get()['runway']['phase'],'fitting')
         partial=rw.empty();partial[0]={'m':2,'o':7};self.ract(0,'rw_draft',partial)

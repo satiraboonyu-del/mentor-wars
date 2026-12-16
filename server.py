@@ -1,6 +1,7 @@
 """MENTOR WARS room server, Python 3.10+; standard library only."""
 import json, sqlite3, threading, time, random, secrets, string, os, math, copy
 import runway as rw
+import tvc
 import recovery_lobby as recovery
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -71,7 +72,7 @@ def write(s):
 def bump(s):s['rev']+=1;write(s)
 def team(body,s):
     name=str(body.get('name','')).strip()[:24];require(name,'กรุณาตั้งชื่อ');require(all(t['name']!=name for t in s['teams']),'ชื่อซ้ำ')
-    c=integer(body.get('color'),0,2);a=integer(body.get('avatar'),0,5);require(all(t['colorIndex']!=c for t in s['teams']),'สีนี้มีคนเลือกแล้ว');require(all(t['avatarIndex']!=a for t in s['teams']),'รูปนี้มีคนเลือกแล้ว')
+    c=integer(body.get('color'),0,2);a=integer(body.get('avatar'),0,7);require(all(t['colorIndex']!=c for t in s['teams']),'สีนี้มีคนเลือกแล้ว');require(all(t['avatarIndex']!=a for t in s['teams']),'รูปนี้มีคนเลือกแล้ว')
     p={k:integer(body.get('profile',{}).get(k),40,90) for k in ['sing','dance','a','runway','p','g']};require(sum(p.values())<=390,'แต้มเกิน 390');p['name']=name
     return dict(name=name,profile=p,colorIndex=c,avatarIndex=a,money=10000,fund=100000,members=[],scouts=4,seen=[],favorites=[],tp=20,classDone=False,trainingDone=False,log=[],token=secrets.token_urlsafe(32))
 def get_player(s,token):
@@ -145,8 +146,16 @@ def tick(s):
             x=min(b['nominees'],key=lambda x:(average(s,x['ti'],next(p for p in s['teams'][x['ti']]['members'] if p['id']==x['id'])),x['id']));eliminate(s,x['id']);return True
         if k=='door' and n>=b['deadline']:phase(b,'survivor',15);return True
     return False
+def training_exit3(s,t):
+    if s['campaign']!=3:return
+    t['trainingDone']=True;t.pop('trainEnd23',None)
+    if all(q['trainingDone'] for q in s['teams']):tvc.start(s,now())
 def action(s,i,b):
     a=b.get('action');t=s['teams'][i];st=s['stage'];arg=b.get('value');
+    if st=='done' and a=='continue3':
+        require(s['campaign']==2 and s.get('runwayV6') and i==0)
+        s['campaign']=3;training(s);return
+    if st=='tvc':tvc.action(s,i,b,now());return
     if st=='runway':rw.action(s,i,b,now());return
     if a in recovery.ACTIONS:
         recovery.action(s,i,b,now(),require);return
@@ -186,7 +195,7 @@ def action(s,i,b):
             grow(p,sum(p['s'])-before)
             p['classes44']=p.get('classes44',0)+1
         t['log'].append(c[0]+' • ทั้งทีม')
-    elif a=='classdone':require(st=='academy' and not t['classDone']);t['classDone']=True;t['trainEnd23']=now()+40000;t['private8']={str(p['id']):p['s'][:] for p in t['members']}
+    elif a=='classdone':require(st=='academy' and not t['classDone']);t['classDone']=True;t['trainEnd23']=now()+40000;t['private8']={str(p['id']):p['s'][:] for p in t['members']};training_exit3(s,t)
     elif a=='private':
         require(st=='academy' and t['classDone'] and not t['trainingDone'] and t['tp']>=2);k=integer(b.get('skill'),0,5);p=next((p for p in t['members'] if p['id']==arg),None);require(p and p['s'][k]<100);before=p['s'][k];p['s'][k]=min(100,p['s'][k]+(1 if p['s'][k]>=80 else 2));grow(p,p['s'][k]-before);p['privateTP']=p.get('privateTP',0)+2;mood(t);t['tp']-=2;t['log'].append(p['n']+' • Private '+str(k+1))
     elif a=='traindone':
@@ -214,7 +223,7 @@ def action(s,i,b):
         z=s['black'];require(st=='blackroom' and z['phase']=='survivor' and now()>=z['deadline'] and i not in z['ready']);z['ready'].append(i)
         if len(z['ready'])==3:
             s['blackArchive'].append(z);s['black']=None
-            if s.get('runwayV6') and s['campaign']==2:s['stage']='done'
+            if s.get('runwayV6') and s['campaign']==2:s['campaign']=3;training(s)
             else:s['campaign']+=1;training(s)
     else:raise ValueError('คำสั่งไม่รองรับ')
 def human_limit(s):return 2 if s.get('mode')=='2ai' else 3
@@ -288,6 +297,7 @@ def bot_plan(s,i):
     return (list(k),cmd,delay) if k else None
 
 def drive(s):
+    if s['stage']=='tvc':return tvc.drive(s,now())
     handled,changed=recovery.drive(s,now())
     if handled:return changed
     if s['stage']=='runway':
@@ -362,6 +372,12 @@ def view(s,i):
                 roster.insert(e.get('memberIndex',len(roster)),e['member'])
     redact_briefs(z,i)
     for b in v.get('blackArchive',[]):redact_briefs(b,i)
+    if s['stage']=='tvc':
+        f=v['film']
+        if f['phase']=='take':
+            for j,row in enumerate(f['records']):
+                if i!=j and len(row)==f['round']:row[-1]={}
+        if f['phase']=='choose':f['picks']=[p if i==j else None for j,p in enumerate(f['picks'])]
     rw.redact(v,s,i)
     recovery.redact(v,s,now())
     return v
