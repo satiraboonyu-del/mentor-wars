@@ -1,5 +1,5 @@
 import random
-D={'intro':15,'practice':90,'take':39,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':0}
+D={'intro':15,'practice':90,'take':44,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':0}
 def start(s,n):
     s['stage']='tvc'
     s['film']=dict(round=1,records=[[],[],[]],used=[0]*3,picks=[None]*3,judges=random.sample([i for i in range(8) if all(t['avatarIndex']!=i for t in s['teams'])],2))

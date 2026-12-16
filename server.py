@@ -166,7 +166,12 @@ def action(s,i,b):
     elif a=='start':
         require(st=='lobby' and i==0 and len(s['teams'])==human_limit(s),'จำนวนเมเทอร์จริงยังไม่ครบ');
         if human_limit(s)==2:add_bot(s)
-        s['stage']='audition';s['ready']=[]
+        if s.get('lab33'):
+            s['campaign']=3
+            for j,t in enumerate(s['teams']):
+                t['members']=s['pool'][j*4:j*4+4]
+            tvc.start(s,now())
+        else:s['stage']='audition';s['ready']=[]
     elif a=='scout':
         require(st=='audition');k=integer(arg,0,len(s["pool"])-1);require(t['scouts']>0 and k not in t['seen']);t['seen'].append(k);t['scouts']-=1
     elif a=='fav':
@@ -394,7 +399,7 @@ def dispatch(path,method,body=None,token=''):
             while True:
                 code=''.join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(6))
                 if not DB.execute('select 1 from rooms where code=?',(code,)).fetchone():break
-            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=os.environ.get('MW_RUNWAY','1')!='0',mode=mode,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
+            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=os.environ.get('MW_RUNWAY','1')!='0',mode=mode,lab33=b.get('lab33') is True,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
