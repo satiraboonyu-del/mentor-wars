@@ -18,12 +18,52 @@ def require(ok,msg='คำสั่งไม่ถูกต้องหรือ
     if not ok: raise ValueError(msg)
 def integer(x,lo,hi):
     require(type(x) is int and lo<=x<=hi);return x
+TIERS = ['F','B','A','S','SS','SSS']
+COSTS = [14,19,22,26,30]
+
+def grow(member, gain):
+    index = TIERS.index(member['rank'])
+    member['growth'] = member.get('growth',0) + gain
+    if index < len(COSTS) and member['growth'] >= COSTS[index]:
+        member['growth'] -= COSTS[index]
+        member['rank'] = TIERS[index+1]
+
+def mood(team):
+    top = max((p.get('privateTP',0) for p in team['members']),default=0)
+    for p in team['members']:
+        gap = top-p.get('privateTP',0)
+        penalty = sum(gap >= threshold for threshold in (8,12,16))
+        p['edge'] = p.get('edge',0)+p.get('jealousy',0)-penalty
+        p['jealousy'] = penalty
+        labels = [v for v in p.get('sigil','').split(' · ') if v and 'อิจฉา' not in v]
+        if penalty:
+            labels.append(f'💔 อิจฉา −{penalty}%')
+        p['sigil'] = ' · '.join(labels)
+
 def pool():
-    ranks=list('')+['SS']*4+['S']*10+['A']*16+['B']*10;random.shuffle(ranks);p=[]
-    for i,(n,r) in enumerate(zip(DATA['names'],ranks)):
-        lo,hi={'SS':(55,77),'S':(48,70),'A':(38,63),'B':(25,55)}[r]
-        p.append(dict(id=i+1,n=n,rank=r,s=[random.randint(lo,hi) for _ in range(6)],other=[random.randint(25,60),random.randint(lo,hi),random.randint(lo,hi)],ego=random.randint(20,65),ambition=random.randint(35,80),effort=random.randint(35,80)))
-    out=sum([random.sample([x for x in p if x['rank']==r],n) for r,n in zip(['SS','S','A','B'],[3,5,8,4])],[]);random.shuffle(out);return out
+    ranks = ['SS']*2+['S']*2+['A']*3+['B']*5+['F']*4
+    random.shuffle(ranks)
+    ids = random.sample(range(len(DATA['names'])),len(ranks))
+    pictures = random.sample(range(len(DATA['names'])),len(ranks))
+    players = []
+    for i,pic,r in zip(ids,pictures,ranks):
+        lo,hi={'SS':(65,79),'S':(58,72),'A':(51,65),'B':(44,58),'F':(37,51)}[r]
+        skills=[random.randint(lo,hi) for _ in range(6)]
+        best=random.randrange(6)
+        skills[best]+=8
+        skills[(best+3)%6]-=5
+        players.append(dict(id=i+1,pic=pic,n=DATA['names'][i],rank=r,initialRank=r,s=skills,
+            other=[random.randint(25,60),random.randint(lo,hi),random.randint(lo,hi)],
+            ego=random.randint(20,65),ambition=random.randint(35,80),effort=random.randint(35,80)))
+    return players
+
+def shuffle_lots(s):
+    seen_ids = [{s['pool'][k]['id'] for k in team['seen']} for team in s['teams']]
+    random.shuffle(s['pool'])
+    for team,ids in zip(s['teams'],seen_ids):
+        team['seen']=[k for k,p in enumerate(s['pool']) if p['id'] in ids]
+    lot(s)
+
 def read(code):
     row=DB.execute('select state from rooms where code=?',(code,)).fetchone();require(row,'ไม่พบห้อง');return json.loads(row[0])
 def write(s):
@@ -33,7 +73,7 @@ def team(body,s):
     name=str(body.get('name','')).strip()[:24];require(name,'กรุณาตั้งชื่อ');require(all(t['name']!=name for t in s['teams']),'ชื่อซ้ำ')
     c=integer(body.get('color'),0,2);a=integer(body.get('avatar'),0,5);require(all(t['colorIndex']!=c for t in s['teams']),'สีนี้มีคนเลือกแล้ว');require(all(t['avatarIndex']!=a for t in s['teams']),'รูปนี้มีคนเลือกแล้ว')
     p={k:integer(body.get('profile',{}).get(k),40,90) for k in ['sing','dance','a','runway','p','g']};require(sum(p.values())<=390,'แต้มเกิน 390');p['name']=name
-    return dict(name=name,profile=p,colorIndex=c,avatarIndex=a,money=10000,fund=100000,members=[],scouts=10,seen=[],favorites=[],tp=20,classDone=False,trainingDone=False,log=[],token=secrets.token_urlsafe(32))
+    return dict(name=name,profile=p,colorIndex=c,avatarIndex=a,money=10000,fund=100000,members=[],scouts=4,seen=[],favorites=[],tp=20,classDone=False,trainingDone=False,log=[],token=secrets.token_urlsafe(32))
 def get_player(s,token):
     for i,t in enumerate(s['teams']):
         if secrets.compare_digest(t['token'],str(token)):return i
@@ -44,30 +84,38 @@ def fill_turn(s):return next((i for i in s.get('fillOrder',[]) if len(s['teams']
 def lot(s):
     if all(len(t['members'])>=4 for t in s['teams']):
         s['live']=None;s['lotResult']=None;training(s);return
-    if s['index']>=len(s['pool']):
+    if s['index']>=len(s['pool']) or sum(len(t['members'])<4 for t in s['teams'])<=1:
         s['stage']='fill';s['fillOrder']=sorted(range(3),key=lambda i:(-s['teams'][i]['money'],i));s['live']=None;return
-    s['stage']='auction';s['live']=dict(price=0,leader=-1,passed=[len(t['members'])>=4 or t['money']<100 for t in s['teams']],deadline=now()+45000,feed=[]);s['lotResult']=None
+    s['stage']='auction';s['live']=dict(price=0,leader=-1,passed=[len(t['members'])>=4 or t['money']<100 for t in s['teams']],deadline=now()+15000,feed=[]);s['lotResult']=None
 def settle(s):
     l=s['live'];p=s['pool'][s['index']];w=l['leader'];
     if w>=0:s['teams'][w]['money']-=l['price'];s['teams'][w]['members'].append(copy.deepcopy(p))
-    s['lotResult']=dict(id=p['id'],name=p['n'],w=w,price=l['price'],feed=l['feed'],ready=[],deadline=now()+12000);s['archive'].append({k:copy.deepcopy(v) for k,v in s['lotResult'].items() if k not in ('ready','deadline')});s['live']=None
+    s['lotResult']=dict(id=p['id'],name=p['n'],w=w,price=l['price'],feed=l['feed'],ready=[i for i,t in enumerate(s["teams"]) if len(t["members"])>=4],deadline=now()+(8000 if w>=0 else 4000));s['archive'].append({k:copy.deepcopy(v) for k,v in s['lotResult'].items() if k not in ('ready','deadline')});s['live']=None
 def advance_lot(s):s['index']+=1;s['lotResult']=None;lot(s)
 def training(s):
     s['stage']='academy';s['shots']=[[] for _ in range(3)];s['round']=1;s.pop('campaignReady',None)
     for t in s['teams']:
+        t['trainEnd23']=now()+40000;t.pop('private8',None)
         t['tp']=20;t['classDone']=False;t['trainingDone']=False;t['log']=[];t['before']={'skills':{str(p['id']):p['s'][:] for p in t['members']},'fund':t['fund'],'tp':20}
-        for p in t['members']:p['classes44']=0
+        for p in t['members']:p['classes44']=0;p['privateTP']=0
+        mood(t)
 def results(s):
     ranks=sorted(range(3),key=lambda i:(-sum(x['score'] for x in s['shots'][i]),-max(x['score'] for x in s['shots'][i]),i));rs=[]
     for j,i in enumerate(ranks):
         t=s['teams'][i];sh=s['shots'][i];reward=[36000,30000,24000][j];t['fund']+=reward
         for p in t['members']:
+            before=sum(p['s'])
             h=[x for x in sh if x['talent']==p['n']];ok=sum(x['success'] for x in h);adv=sum(x['success'] and x['pose'] in ['ท่าพิเศษ','เมจิกโมเมนต์'] for x in h);p['s'][4]=min(100,p['s'][4]+len(h));p['s'][2]=min(100,p['s'][2]+adv//2);p['other'][2]=max(0,min(100,p['other'][2]+2*ok-len(h)))
+            grow(p,sum(p['s'])-before)
         rs.append(dict(teamIndex=i,name=t['name'],rank=j+1,total=round(sum(x['score'] for x in sh),1),reward=reward,shots=sh))
     s['results']=rs;s['history'].append(dict(no=s['campaign'],results=copy.deepcopy(rs)));s['stage']='results';s['ready']=[]
 def average(s,i,p):
     shots=[x for h in s['history'] for r in h['results'] if r['teamIndex']==i for x in r['shots'] if x['talent']==p['n']];return sum(x['score'] for x in shots)/len(shots) if shots else sum(p['s'])/6*.7
 def black(s):
+    for team in s['teams']:
+        for p in team['members']:
+            p['privateTP']=0
+        mood(team)
     if s['campaign']>=2 and not (s.get('runwayV6') and s['campaign']==2):s['stage']='done';return
     s['stage']='blackroom';s['black']=dict(winner=s['results'][0]['teamIndex'],losers=[r['teamIndex'] for r in s['results'][1:]],nominees=[],phase='prep',deadline=now()+60000,ready=[])
 def eligible(s,i):
@@ -83,7 +131,7 @@ def tick(s):
     if st=='auction':
         l=s['live'];r=s.get('lotResult')
         if l and (n>=l['deadline'] or all(x or i==l['leader'] for i,x in enumerate(l['passed']))):settle(s);return True
-        if r and n>=r['deadline']:advance_lot(s);return True
+        if r and (n>=r['deadline'] or (len(r['ready'])==3 and n>=r['deadline']-5000)):advance_lot(s);return True
     if st=='blackroom':
         b=s['black'];k=b['phase']
         if k=='prep' and n>=b['deadline']:
@@ -111,36 +159,38 @@ def action(s,i,b):
         if human_limit(s)==2:add_bot(s)
         s['stage']='audition';s['ready']=[]
     elif a=='scout':
-        require(st=='audition');k=integer(arg,0,19);require(t['scouts']>0 and k not in t['seen']);t['seen'].append(k);t['scouts']-=1
+        require(st=='audition');k=integer(arg,0,len(s["pool"])-1);require(t['scouts']>0 and k not in t['seen']);t['seen'].append(k);t['scouts']-=1
     elif a=='fav':
-        require(st in ('audition','auction'));k=integer(arg,1,40);require(any(p['id']==k for p in s['pool']));t['favorites'].remove(k) if k in t['favorites'] else t['favorites'].append(k)
+        require(st in ('audition','auction','fill'));k=integer(arg,1,40);require(any(p['id']==k for p in s['pool']));t['favorites'].remove(k) if k in t['favorites'] else t['favorites'].append(k)
     elif a=='ready':
         require(st in ('audition','results'));require(i not in s['ready']);s['ready'].append(i)
-        if len(s['ready'])==3:lot(s) if st=='audition' else black(s)
+        if len(s['ready'])==3:shuffle_lots(s) if st=='audition' else black(s)
     elif a in ('bid','pass'):
         l=s.get('live');require(st=='auction' and l and b.get('lot')==s['index'] and now()<l['deadline'],'ล็อตหมดเวลาแล้ว');require(not l['passed'][i] and l['leader']!=i and len(t['members'])<4,'เสนอราคาไม่ได้')
         if a=='bid':
             v=integer(arg,l['price']+100,t['money']);require(v%100==0);l['price']=v;l['leader']=i
         else:l['passed'][i]=True;v=None
-        l['feed'].insert(0,dict(i=i,amount=v,left=max(0,math.ceil((l['deadline']-now())/1000))))
+        l['feed'].insert(0,dict(i=i,amount=v,duration=15,left=max(0,math.ceil((l['deadline']-now())/1000))))
         if all(x or j==l['leader'] for j,x in enumerate(l['passed'])):settle(s)
     elif a=='nextlot':
         r=s.get('lotResult');require(st=='auction' and r and b.get('lot')==s['index']);require(i not in r['ready']);r['ready'].append(i)
-        if len(r['ready'])==3:advance_lot(s)
+        if len(r['ready'])==3 and r['w']<0:advance_lot(s)
     elif a=='pick':
         require(st=='fill' and fill_turn(s)==i,'ยังไม่ถึงคิว');p=next((p for p in remaining(s) if p['id']==arg),None);require(p);t['members'].append(copy.deepcopy(p));
         if fill_turn(s) is None:training(s)
     elif a=='learn':
         require(st=='academy' and not t['classDone']);c=DATA['classes'][integer(arg,0,17)];require(t['fund']>=c[1] and all(p.get('classes44',0)<2 for p in t['members']),'เงินหรือสิทธิ์ไม่พอ');t['fund']-=c[1]
         for p in t['members']:
+            before=sum(p['s'])
             for k,v in [(c[2],c[3]),(c[4],c[5])]:p['s'][k]=min(100,p['s'][k]+(math.ceil(v/2) if p['s'][k]>=80 else v))
+            grow(p,sum(p['s'])-before)
             p['classes44']=p.get('classes44',0)+1
         t['log'].append(c[0]+' • ทั้งทีม')
-    elif a=='classdone':require(st=='academy' and not t['classDone']);t['classDone']=True
+    elif a=='classdone':require(st=='academy' and not t['classDone']);t['classDone']=True;t['trainEnd23']=now()+40000;t['private8']={str(p['id']):p['s'][:] for p in t['members']}
     elif a=='private':
-        require(st=='academy' and t['classDone'] and not t['trainingDone'] and t['tp']>=2);k=integer(b.get('skill'),0,5);p=next((p for p in t['members'] if p['id']==arg),None);require(p and p['s'][k]<100);p['s'][k]=min(100,p['s'][k]+(1 if p['s'][k]>=80 else 2));t['tp']-=2;t['log'].append(p['n']+' • Private '+str(k+1))
+        require(st=='academy' and t['classDone'] and not t['trainingDone'] and t['tp']>=2);k=integer(b.get('skill'),0,5);p=next((p for p in t['members'] if p['id']==arg),None);require(p and p['s'][k]<100);before=p['s'][k];p['s'][k]=min(100,p['s'][k]+(1 if p['s'][k]>=80 else 2));grow(p,p['s'][k]-before);p['privateTP']=p.get('privateTP',0)+2;mood(t);t['tp']-=2;t['log'].append(p['n']+' • Private '+str(k+1))
     elif a=='traindone':
-        require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True
+        require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True;t.pop('trainEnd23',None)
         if all(t['trainingDone'] for t in s['teams']):
             if s.get('runwayV6') and s['campaign']==2:rw.start(s,now())
             else:
@@ -182,26 +232,28 @@ def bot_shot(s,i,t):
     if r in (2,5) and m['magic']<2:pose=3
     power=next((x for x in [2,0,1] if x not in m['used'] and r in (2,4,5)),None)
     if power is not None:m['used'].append(power)
-    chance=[90,76,64,46][pose]+round((p['s'][4]-50)/8)+round((p['other'][1]-50)/10)+round((p['s'][2]-50)/9)+round((p['other'][2]-50)/10)-(10 if p['ego']>=75 else 5 if p['ego']>=60 else 0)+round((a['a']-65)*.16+(a['p']-65)*.12+(a['g']-65)*.12)
+    chance=[90,76,64,46][pose]+round((p['s'][4]-50)/8)+round((p['other'][1]-50)/10)+round((p['s'][2]-50)/9)+round((p['other'][2]-50)/10)-(10 if p['ego']>=75 else 5 if p['ego']>=60 else 0)+round((a['a']-65)*.18+(a['p']-65)*.08+(a['g']-65)*.08)
     points=[20,30,42,65][pose]
     if pose==3:
         if m['magic']==1:
             if m['last']:points=85;chance-=8
             else:chance+=15
         m['magic']+=1
-    mood=(4+(r-3)*4) if r>=3 else 0
-    chance+=mood if p['rank'] in ('SS','S') else -mood if p['rank']=='B' and power!=0 else 0
+    mood=(2+(r-3)*2) if r>=3 else 0
+    chance+=mood if p['rank'] in ('SSS','SS','S') else -mood if p['rank'] in ('B','F') and power!=0 else 0
     if power==2:chance+=20
     if power==0:chance+=10
     if power==1:points+=min(20,points)
-    ok=random.random()*100<max(18,min(96,chance));base=round(strength(p)*.6);hit=0;streak=0;beats=4 if a['a']>=85 else 2 if a['a']<50 else 3
+    chance+=p.get('edge',0)+(2 if p['rank']=='SSS' else 0)
+    ok=random.random()*100<max(18,min(96,chance));base=round(strength(p)*.6);hit=0;streak=0;beats=3
+    width=max(-7,min(10,(a['p']-65)*.15+(a['a']-65)*.07+(p['s'][4]-65)*.10+(p['s'][2]-65)*.04+max(0,a['p']-65)*max(0,p['s'][4]-65)*.003))
     if ok:
         for j in range(beats):
-            if random.random()<[.83,.73,.62,.52][min(streak,3)]:hit+=3+2*streak;streak+=1
+            if random.random()<min(.96,[.83,.73,.62,.52][min(streak,3)]+width*.014):hit+=3+2*streak;streak+=1
             else:streak=0
         if streak==beats:hit+=4
     if pose==3:m['last']=ok
-    raw=base+points+hit+round(random.randint(15,30)*.3*(1.1 if a['g']>=85 else .9 if a['g']<50 else 1),1) if ok else base/2
+    raw=base+points+hit+round(random.randint(15,30)*.3*round(1+(a['g']+a['sing']-130)*.006,2),1) if ok else base/2
     return dict(talent=p['n'],pose=['เบสิค','ท่ายาก','ท่าพิเศษ','เมจิกโมเมนต์'][pose],success=ok,score=round(raw*(2 if r==5 else 1),1))
 
 def bot_plan(s,i):
@@ -211,13 +263,13 @@ def bot_plan(s,i):
         p=s['pool'][s['index']];slots=4-len(t['members']);cap=min(t['money'],max(100, int((t['money']/max(1,slots))//100)*100),max(100, int((strength(p)*38-400)//100)*100));v=l['price']+100
         k=('bid',s['index'],l['price'],l['leader']);cmd=dict(action='bid',value=v,lot=s['index']) if v<=cap else dict(action='pass',lot=s['index']);delay=2200
     elif st=='auction' and r and i not in r['ready']:k=('nextlot',s['index']);cmd=dict(action='nextlot',lot=s['index']);delay=1300
-    elif st=='fill' and fill_turn(s)==i:k=('pick',len(t['members']));cmd=dict(action='pick',value=max(remaining(s),key=strength)['id']);delay=1000
+    elif st=='fill' and fill_turn(s)==i:k=('pick',len(t['members']));cmd=dict(action='pick',value=random.choice(remaining(s))['id']);delay=1000
     elif st=='academy' and not t['trainingDone']:
         count=t['members'][0].get('classes44',0);k=('train',s['campaign'],count,t['classDone'],t['tp']);delay=650
         if not t['classDone']:
-            if count<2 and t['fund']>=12000:
+            if count<2 and t['fund']>=13500:
                 # Reserve money for future rounds; choose photo/acting courses.
-                tier=2 if t['fund']>=108000 else 1 if t['fund']>=60000 else 0
+                tier=2 if t['fund']>=121500 else 1 if t['fund']>=67500 else 0
                 cmd=dict(action='learn',value=(12 if count==0 else 6)+tier)
             else:cmd=dict(action='classdone')
         elif t['tp']>=2 and any(p['s'][j]<100 for p in t['members'] for j in (2,4,5)):
@@ -239,9 +291,24 @@ def drive(s):
     handled,changed=recovery.drive(s,now())
     if handled:return changed
     if s['stage']=='runway':
+        before=[(p,sum(p['s'])) for t in s['teams'] for p in t['members']]
         changed=rw.drive(s,now())
+        for p,total in before:
+            if sum(p['s'])>total:grow(p,sum(p['s'])-total)
         if s['runway']['phase']=='complete':black(s);return True
         return changed
+    if s['stage']=='academy':
+        changed=False
+        for i,t in enumerate(s['teams']):
+            if t['trainingDone']:continue
+            if not t.get('trainEnd23'):
+                t['trainEnd23']=now()+40000
+                changed=True
+            elif now()>=t['trainEnd23']:
+                action(s,i,dict(action='traindone' if t['classDone'] else 'classdone'))
+                changed=True
+                if s['stage']!='academy':break
+        if changed:return True
     changed=tick(s)
     for i,t in enumerate(s['teams']):
         if not t.get('ai'):continue
@@ -271,10 +338,13 @@ def view(s,i):
         del t['token'];t.pop('botMemory',None);
         if j!=i:
             for k in ['scouts','seen','favorites','tp','log','before']:t.pop(k,None)
-    if s['stage'] in ('lobby','audition','auction'):
-        seen=s['teams'][i]['seen'];v['pool']=[p if k in seen else {a:p[a] for a in ['id','n']} for k,p in enumerate(v['pool'])]
-        for j,t in enumerate(v['teams']):
-            if j!=i:t['members']=[{a:p[a] for a in ['id','n']} for p in t['members']]
+    if s['stage'] in ('lobby','audition','auction','fill'):
+        seen = set(s['teams'][i]['seen'])
+        sold = {p['id'] for t in s['teams'] for p in t['members']}
+        v['rankCounts'] = {r:sum(p.get('initialRank',p['rank'])==r for p in s['pool']) for r in TIERS}
+        v['pool'] = [p if k in seen or p['id'] in sold else
+                     {key:p[key] for key in ('id','n','pic') if key in p}
+                     for k,p in enumerate(v['pool'])]
     if s['stage']=='campaign':
         v['shotCounts']=[len(x) for x in v['shots']];v['shots']=[x if j==i or s['round']>2 else [] for j,x in enumerate(v['shots'])]
         # Do not expose in-progress rival shot; reveal only completed rounds after 2.
@@ -317,24 +387,6 @@ def dispatch(path,method,body=None,token=''):
 def live_index():
     # Main index is the V22 upload with isolated solo key. Inject adapter once for Python service.
     html=(ROOT/'index.html').read_text(encoding='utf-8')
-    # The embedded photo game uses milliseconds; speed is degrees per millisecond.
-    # Keep braking bounded and let the deadline fire even if animation frames pause.
-    for before, after in (
-        ("ms=3000*arc/speed", "ms=3000"),
-        ("let done=false,begin=performance.now(),raf;", "let done=false,begin=performance.now(),raf,autoStop;"),
-        ("raf=requestAnimationFrame(animate);},1100);function stop()", "autoStop=setTimeout(stop,duration*1000);raf=requestAnimationFrame(animate);},1100);function stop()"),
-        ("clearTimeout(start);cancelAnimationFrame(raf);", "clearTimeout(start);clearTimeout(autoStop);cancelAnimationFrame(raf);"),
-        ("if(token!==roundToken)return;fx(ok?'success':'fail');", "if(token!==roundToken)return;w.style.transform='rotate('+(current+arc)+'deg)';fx(ok?'success':'fail');"),
-    ):
-        html=html.replace(before,after,1)
-    # Auto-advance photo result cards after seven seconds, including manual skip.
-    for before, after in (
-        ('function roundResults(){', "function photoAutoNext22(b,go){if(!b||b.dataset.autoNext22)return;b.dataset.autoNext22='1';let token=roundToken,round=S.round,label=b.textContent,deadline=performance.now()+7000,done=false,timer;let bar=document.createElement('progress');bar.max=7000;bar.value=7000;bar.setAttribute('aria-label','เวลาถึงรอบถัดไป');bar.style.cssText='display:block;width:100%;height:7px;margin:8px 0 2px;accent-color:#efd092';b.insertAdjacentElement('afterend',bar);function valid(){return !done&&b.isConnected&&token===roundToken&&round===S.round}function finish(){if(!valid())return;done=true;clearTimeout(timer);b.disabled=true;go()}function tick(){if(!valid())return;let left=Math.max(0,deadline-performance.now());bar.value=left;b.textContent=label+' • '+Math.ceil(left/1000)+' วิ';if(!left)finish();else timer=setTimeout(tick,Math.min(100,left))}b.onclick=finish;tick()}function roundResults(){"),
-        ("$('next').onclick=()=>{modal.innerHTML='';if(S.round===5){final();return;}S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>t.ready=false);if([2,5].includes(S.round))roundDrama();else choose();};}", "photoAutoNext22($('next'),()=>{modal.innerHTML='';if(S.round===5){final();return;}S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>t.ready=false);if([2,5].includes(S.round))roundDrama();else choose();});}"),
-        ("function mpUnlock(){let b=$('mpNext');if(!b||S.round>=5)return;b.disabled=false;$('mpWait').textContent='ทุกทีมส่งคะแนนแล้ว';b.onclick=()=>{modal.innerHTML='';S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>{t.ready=false;t.done=false});if([2,5].includes(S.round))roundDrama();else choose();};}", "function mpUnlock(){let b=$('mpNext');if(!b||S.round>=5||b.dataset.autoNext22)return;b.disabled=false;$('mpWait').textContent='ทุกทีมส่งคะแนนแล้ว';photoAutoNext22(b,()=>{modal.innerHTML='';S.round++;S.power=-1;S.talent=-1;S.pose=0;S.teams.forEach(t=>{t.ready=false;t.done=false});if([2,5].includes(S.round))roundDrama();else choose();});}"),
-    ):
-        require(html.count(before)==1,'Photo auto-next anchor mismatch')
-        html=html.replace(before,after,1)
     if '<script src="/multiplayer.js"></script>' not in html:
         old='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
         require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')

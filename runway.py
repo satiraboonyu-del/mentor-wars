@@ -75,7 +75,7 @@ def bot_walk(s,i):
     probability=max(.25,min(.94,.65+(p['s'][3]-60)*.008+(o[1]-30)*.008-(o[3]-1)*.12))
     steps=[]
     for j in range(10):
-        chance=max(.15,min(.97,probability+(.10 if j<fx['support'] else 0)+(.12 if j<fx['cheer'] else 0)-(.14 if j<fx['attack'] else 0)))
+        chance=max(.15,min(.97,probability+p.get('edge',0)/100+(.02 if p['rank']=='SSS' else 0)+(.10 if j<fx['support'] else 0)+(.12 if j<fx['cheer'] else 0)-(.14 if j<fx['attack'] else 0)))
         steps.append(10 if random.random()<chance else (9 if random.random()<.25 else 5))
     pose=1 if p['s'][2]>=60 else 0;success=random.random()<min(.9,.45+p['s'][2]*.004+fx['poseBoost']*.25)
     submit(s,i,dict(steps=steps,pose=pose,held=7000 if success else 4900))
