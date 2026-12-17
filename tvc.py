@@ -1,5 +1,5 @@
 import random
-D={'walk':4,'appeal1':4,'appeal2':4,'message':12,'reply':4,'casting':75,'nominate':35,'intro':0,'guests':5,'hello':5,'double':5,'shield':5,'script':0,'throne':5,'door':5,'practice':90,'take':44,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':0}
+D={'reveal39':5,'walk':4,'appeal1':4,'appeal2':4,'message':12,'reply':4,'casting':75,'nominate':35,'intro':0,'guests':5,'hello':5,'double':5,'shield':5,'script':0,'throne':5,'door':5,'practice':90,'take':44,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':0}
 def start(s,n):
     s['stage']='tvc'
     s['film']=dict(round=1,records=[[],[],[]],used=[0]*3,picks=[None]*3,judges=random.sample([i for i in range(8) if all(t['avatarIndex']!=i for t in s['teams'])],2))
@@ -36,6 +36,9 @@ def finish(s,ids,n):
     f=s['film'];pool=f['eligible']
     check(isinstance(ids,list) and 1<=len(ids)<=2 and all(type(x)==int and x in pool for x in ids) and len(set(ids))==len(ids))
     f['roster37']=[[{k:p.get(k) for k in ('id','pic','n','guest35')} for p in t['members']] for t in s['teams']]
+    f['before39']=[t['members'][:] for t in s['teams']]
+    import copy
+    f['before39']=copy.deepcopy(f['before39'])
     f['out']=[]
     for t in s['teams']:
         for p in t['members'][:]:
@@ -109,7 +112,7 @@ def drive(s,n):
                 nominate(s,i,min((x for x in t['members'] if not x.get('guest35') and x['id']!=f['safe'][i]),key=lambda x:pts[t['members'].index(x)])['id'])
         f['eligible']=[f['nom'][i] for i in f['rank'][1:]];dest='walk'
     elif k=='judge':finish(s,f['eligible'][:2],n);return True
-    else:dest=dict(intro='guests',guests='hello',hello='double',double='shield',shield='script',script='casting',casting='practice',door='final',walk='throne',throne='appeal1',appeal1='appeal2',appeal2='judge',reply='door',practice='take',third='winner',winner='save',save='nominate')[k]
+    else:dest=dict(intro='guests',guests='hello',hello='double',double='shield',shield='script',script='casting',casting='practice',door='reveal39',reveal39='final',walk='throne',throne='appeal1',appeal1='appeal2',appeal2='judge',reply='door',practice='take',third='winner',winner='save',save='nominate')[k]
     phase(s,dest,n)
     if dest=='nominate':
         f['nom']=[None]*3

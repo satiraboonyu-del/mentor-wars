@@ -376,6 +376,15 @@ def view(s,i):
     for b in v.get('blackArchive',[]):redact_briefs(b,i)
     if s['stage']=='tvc':
         f=v['film']
+        before=f.pop('before39',None)
+        if f.get('rank') and i!=f['rank'][0]:
+            for field in ('lines38','word38','return38','eligible'):f.pop(field,None)
+            if 'nom' in f:f['nom']=[x if j==i else None for j,x in enumerate(f['nom'])]
+            if f['phase'] in ('walk','throne','appeal1','appeal2','judge','message','reply','door','reveal39'):
+                if before:
+                    for t,row in zip(v['teams'],before):t['members']=row
+                for field in ('out','roster37','nom'):f.pop(field,None)
+                if f['phase'] not in ('door','reveal39'):f.update(phase='waiting39',start=0,end=0,ready=[])
         if f['phase']=='take':
             for j,row in enumerate(f['records']):
                 if i!=j and len(row)==f['round']:row[-1]={}

@@ -43,5 +43,6 @@ class TV(r.Tests):
         with self.assertRaises(ValueError):submit('cutFilm',f['eligible'][:2],1)
         submit('cutFilm',f['eligible'][:2])
         self.assertEqual(self.get()['film']['phase'],'door')
+        self.assertEqual(self.advance(5100)['film']['phase'],'reveal39')
         self.assertEqual(self.advance(5100)['film']['phase'],'final')
         self.assertEqual(len(self.get()['film']['out']),2)
