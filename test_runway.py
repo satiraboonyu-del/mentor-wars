@@ -99,15 +99,15 @@ class Tests(unittest.TestCase):
         for i in range(3):self.act(i,'survivornext')
         self.assertEqual(self.get()['stage'],'academy');self.assertEqual(sum(len(t['members']) for t in self.get()['teams']),10)
     def test_two_ai_timeouts_and_rejoin(self):
-        self.create('2ai');s=self.legacy_campaign();self.assertEqual(s['stage'],'runway');self.advance(121000);self.assertEqual(self.get()['runway']['phase'],'fitting')
+        self.create('2ai');s=self.legacy_campaign();self.assertEqual(s['stage'],'runway');self.advance(121000);self.assertEqual(self.get()['runway']['phase'],'intro');self.ract(0,'rw_continue');self.assertEqual(self.get()['runway']['phase'],'fitting')
         partial=rw.empty();partial[0]={'m':2,'o':7};self.ract(0,'rw_draft',partial)
-        self.advance(91000);s=self.get();self.assertEqual(s['runway']['phase'],'strategy');self.assertEqual(s['runway']['plan'][0],partial[0]);self.assertEqual(s['runway']['plan'],m.read(self.code)['runway']['plans'][0]);self.assertEqual(s['runway']['used']['attack'],[])
+        self.advance(91000);self.ract(0,'rw_continue');s=self.get();self.assertEqual(s['runway']['phase'],'strategy');self.assertEqual(s['runway']['plan'][0],partial[0]);self.assertEqual(s['runway']['plan'],m.read(self.code)['runway']['plans'][0]);self.assertEqual(s['runway']['used']['attack'],[])
         for k in range(1,6):
-            self.advance(46000);self.assertEqual(self.get()['runway']['phase'],'walk');self.advance(91000)
+            self.advance(46000);self.ract(0,'rw_continue');self.assertEqual(self.get()['runway']['phase'],'walk');self.advance(91000);self.assertEqual(self.get()['runway']['phase'],'walk');self.ract(0,'rw_continue')
             if k==2:self.assertEqual(self.get()['runway']['phase'],'midpoint');self.advance(61000)
         s=self.get();self.assertEqual(s['runway']['phase'],'final');self.assertTrue(all(len(x)==5 for x in s['runway']['records']));self.assertTrue(all(x['steps']==[5]*10 for x in s['runway']['records'][0]));self.advance(121000);self.assertEqual(self.get()['stage'],'blackroom')
-    def test_legacy_room_unchanged(self):
-        self.create(legacy=True);s=self.legacy_campaign();self.assertEqual(s['stage'],'campaign');self.assertNotIn('runway',s)
+    def test_legacy_room_runway(self):
+        self.create(legacy=True);s=self.legacy_campaign();self.assertEqual(s['stage'],'runway');self.assertIn('runway',s)
     def test_invalid_and_balanced(self):
         for n in [3,4,5]:self.assertTrue(rw.complete(rw.fill(rw.empty(),n),n))
         p=rw.fill(rw.empty(),3);p[1]['o']=p[0]['o'];self.assertFalse(rw.complete(p,3))

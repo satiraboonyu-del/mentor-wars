@@ -90,7 +90,7 @@ def finalize(s,now):
     s['results']=rs;s['shots']=copy.deepcopy(records);s['history'].append(dict(no=s['campaign'],kind='runway',results=copy.deepcopy(rs)));phase(r,'final',now,120)
 
 def drive(s,now):
-    r=s['runway'];p=r['phase'];expired=now>=r['deadline'];changed=False
+    r=s['runway'];p=r['phase'];expired=now>=r['deadline'] and (p in ('final','midpoint') or r.pop('force42',False));changed=False
     if p in ('intro','midpoint','final'):
         for i in range(3):
             if ai(s,i) and i not in r['ready']:r['ready'].append(i);changed=True
@@ -124,7 +124,11 @@ def drive(s,now):
     return changed
 
 def action(s,i,b,now):
-    r=s['runway'];a=b.get('action');value=b.get('value');require(b.get('round')==s['round'],'รอบเปลี่ยนแล้ว');require(b.get('phase')==r['phase'],'ช่วงแข่งขันเปลี่ยนแล้ว');require(now<r['deadline'],'หมดเวลาแล้ว')
+    r=s['runway'];a=b.get('action');value=b.get('value');require(b.get('round')==s['round'],'รอบเปลี่ยนแล้ว');require(b.get('phase')==r['phase'],'ช่วงแข่งขันเปลี่ยนแล้ว'); 
+    if a=='rw_continue':
+        require(i==0 and now>=r['deadline'] and r['phase'] in ('intro','fitting','strategy','walk'))
+        r['force42']=True;return
+    require(now<r['deadline'] or r['phase'] in ('intro','fitting','strategy','walk'),'หมดเวลาแล้ว')
     if a=='rw_ready':require(r['phase'] in ('intro','midpoint','final'));require(i not in r['ready']);r['ready'].append(i)
     elif a in ('rw_draft','rw_plan'):
         require(r['phase']=='fitting' and r['plans'][i] is None);n=len(s['teams'][i]['members']);require(valid_partial(value,n));r['drafts'][i]=copy.deepcopy(value)
