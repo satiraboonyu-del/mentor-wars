@@ -6,6 +6,20 @@ import server as m
 import runway as rw
 
 class Tests(unittest.TestCase):
+    def test_extended_bid43(self):
+        s=self.create()
+        for t in s['teams']:t['members']=[]
+        m.lot(s)
+        send=lambda i,v:m.action(s,i,dict(action='bid',lot=s['index'],value=v))
+        l=s['live'];end=l['deadline']
+        self.t=end-3001;send(0,100);self.assertEqual(l['deadline'],end)
+        self.t+=1;send(1,200);self.assertEqual(l['deadline'],self.t+4000)
+        self.t+=3200;send(2,300);self.assertEqual(l['deadline'],self.t+4000)
+        self.t+=2100
+        with self.assertRaises(ValueError):send(1,100)
+        for i in [0,1]:m.action(s,i,dict(action='pass',lot=s['index']))
+        self.t+=1899;m.tick(s);self.assertIsNotNone(s['live'])
+        self.t+=1;m.tick(s);self.assertEqual(s['lotResult']['w'],2)
     def setUp(self):self.t=100000;self.original=m.now;m.now=lambda:self.t
     def tearDown(self):m.now=self.original
     def create(self,mode='3human',legacy=False):

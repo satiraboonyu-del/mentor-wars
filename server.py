@@ -148,7 +148,7 @@ def tick(s):
         training(s);return True
     if st=='auction':
         l=s['live'];r=s.get('lotResult')
-        if l and (n>=l['deadline'] or all(x or i==l['leader'] for i,x in enumerate(l['passed']))):settle(s);return True
+        if l and (n>=l['deadline'] or not l.get('extensions') and all(x or i==l['leader'] for i,x in enumerate(l['passed']))):settle(s);return True
         if r and (n>=r['deadline'] or (len(r['ready'])==3 and n>=r['deadline']-5000)):advance_lot(s);return True
     if st=='blackroom':
         b=s['black'];k=b['phase']
@@ -198,12 +198,15 @@ def action(s,i,b):
         require(st in ('audition','results'));require(i not in s['ready']);s['ready'].append(i)
         if len(s['ready'])==3:shuffle_lots(s) if st=='audition' else black(s)
     elif a in ('bid','pass'):
-        l=s.get('live');require(st=='auction' and l and b.get('lot')==s['index'] and now()<l['deadline'],'ล็อตหมดเวลาแล้ว');require(not l['passed'][i] and l['leader']!=i and len(t['members'])<4,'เสนอราคาไม่ได้')
+        at43=now();l=s.get('live');require(st=='auction' and l and b.get('lot')==s['index'] and at43<l['deadline'],'ล็อตหมดเวลาแล้ว');require(not l['passed'][i] and l['leader']!=i and len(t['members'])<4,'เสนอราคาไม่ได้')
         if a=='bid':
             v=integer(arg,l['price']+100,t['money']);require(v%100==0);l['price']=v;l['leader']=i
+            if l['deadline']-at43<=3000:
+                l['deadline']=at43+4000
+                l['extensions']=l.get('extensions',0)+1
         else:l['passed'][i]=True;v=None
         l['feed'].insert(0,dict(i=i,amount=v,duration=15,left=max(0,math.ceil((l['deadline']-now())/1000))))
-        if all(x or j==l['leader'] for j,x in enumerate(l['passed'])):settle(s)
+        if not l.get('extensions') and all(x or j==l['leader'] for j,x in enumerate(l['passed'])):settle(s)
     elif a=='nextlot':
         r=s.get('lotResult');require(st=='auction' and r and b.get('lot')==s['index']);require(i not in r['ready']);r['ready'].append(i)
         if len(r['ready'])==3 and r['w']<0:advance_lot(s)
@@ -459,7 +462,19 @@ def live_index():
         require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')
         html=html.replace(old,'<button onclick="mpOpen()">🌐 Multiplayer</button>'+old,1)
         html=html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
-    return html.replace("LIVE 41","LIVE 42")
+    return patch43(html)
+
+def patch43(html):
+    # The previous opening panel remains in the DOM while the game iframe is active.
+    html=html.replace('#app:has(.opening)~iframe{display:none}', '#app:not([hidden]):has(.opening)~iframe{display:none}',1)
+    html=html.replace("let previous=l.leader;l.price=v;", 'let at43=Date.now();if(at43>=l.end8)return false;if(l.end8-at43<=3000){l.end8=at43+4000;l.left=4;l.extensions=(l.extensions||0)+1}let previous=l.leader;l.price=v;')
+    html=html.replace("l.left<=0||l.passed.every","l.left<=0||!l.extensions&&l.passed.every")
+    html=html.replace('<h2 id="liveClock"></h2>','<h2 id="liveClock"></h2><small id="overtime43" style="color:#ffdf97">บิดใน 3 s สุดท้าย → เริ่มนับใหม่ 4 s</small>')
+    html=html.replace("$('liveClock').textContent=l.left+' s';","$('liveClock').textContent=l.left+' s';if($('overtime43')&&l.extensions)$('overtime43').textContent='⏱ ต่อเวลาครั้งที่ '+l.extensions+' · บิดใน 3 s สุดท้ายจะเริ่มใหม่ 4 s';")
+    html=html.replace("block('04','Campaign 3','Academy　→　ห้องดำ'","block('04','Campaign 3','Academy → Private Class → MY LIPS → ห้องดำ'")
+    html=html.replace("row('private',3,2,'Private Class','ฝึกเฉพาะตัว · 20 TP')","row('private',3,2,'Private Class','ฝึกก่อน MY LIPS · 40 s · 20 TP')")
+    html=html.replace('.trialRow i{font:', '.blocks12 section:last-child .trialRow:nth-of-type(2){background:#392943;border-color:#e8b575;color:#ffe1ac}.trialRow i{font:',1)
+    return html.replace('LIVE 41','LIVE 43')
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
