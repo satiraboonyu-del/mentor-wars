@@ -91,8 +91,11 @@ class Tests(unittest.TestCase):
         for i in [1,2]:
             with self.assertRaises(ValueError):self.act(i,'nominate',safe[i],brief=0)
             p=next(p for p in self.get(i)['teams'][i]['members'] if p['id']!=safe[i]);self.act(i,'nominate',p['id'],brief=0)
-        for _ in range(4):self.advance(65000)
-        s=self.get();self.assertEqual(s['black']['phase'],'survivor');self.assertNotIn(s['black']['eliminated']['id'],safe);self.advance(16000)
+        for _ in range(3):self.advance(65000)
+        self.assertEqual(self.get()['black']['phase'],'spell')
+        self.act(0,'spell','stress')
+        self.advance(10000)
+        s=self.get();self.assertTrue(any(x.get('fire') for t in s['teams'] for x in t['members']));self.assertTrue(any(x.get('stress') for t in s['teams'] for x in t['members']));self.assertEqual(s['black']['phase'],'survivor');self.assertNotIn(s['black']['eliminated']['id'],safe);self.advance(16000)
         for i in range(3):self.act(i,'survivornext')
         self.assertEqual(self.get()['stage'],'academy');self.assertEqual(sum(len(t['members']) for t in self.get()['teams']),10)
     def test_two_ai_timeouts_and_rejoin(self):

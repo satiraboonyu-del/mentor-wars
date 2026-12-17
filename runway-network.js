@@ -15,9 +15,9 @@ function scheduleDraft(){clearTimeout(draftTimer);draftTimer=setTimeout(()=>send
 function updateTeams(s,images){order=[s.me,...s.teams.map((_,i)=>i).filter(i=>i!==s.me)];netNames=order.map(i=>escN(s.teams[i].name));colors3.splice(0,3,...order.map(i=>['#80d3ff','#ff9bcf','#ffe17b'][s.teams[i].colorIndex]));roster.splice(0,roster.length,...s.teams[s.me].members.map(member));rivalRoster3.splice(0,2,...order.slice(1).map(i=>s.teams[i].members.map(member)));coach24=s.teams[s.me].profile;mentorWalk=coach24.runway;if(images)Object.assign(portraits3,images);records=s.runway.records[s.me];rivals=order.slice(1).map(i=>s.runway.records[i]);}
 function updateSkills(){let u=state.runway.used;skills={support:+!u.powers.includes('support'),cheer:+!u.powers.includes('cheer'),focus:+!u.powers.includes('focus'),poseLock:+(mentorWalk>80&&!u.powers.includes('poseLock')),attack:2-u.attack.length,attackUsed:u.attack.map(i=>order.indexOf(i)-1),attackTargets:[]}}
 function deadline(){return Date.now()+Math.max(0,state.runway.deadline-state.serverTime)}
-function receive(s,images){if(!s?.runway||s.stage!=='runway')return;state=s;updateTeams(s,images);let r=s.runway,me=s.me,k=[r.phase,s.round,r.ready.includes(me),r.planned[me],r.locked[me],r.counts[me]===s.round].join(':');if(r.phase==='fitting'&&fitDeadline6)fitDeadline6=deadline();if(k===screen)return;screen=k;stopActivity();round=s.round-1;posePlayed=false;
- if(r.phase==='intro'){if(r.ready.includes(me)){waiting('พร้อมแล้ว');return}baseIntro();let p=app.querySelector('p');if(p)p.textContent='แข่งขันพร้อมกัน 3 ทีม • อ่านกติกาและทดลองก่อนเริ่ม';return}
- if(r.phase==='fitting'){if(r.planned[me]){waiting('ล็อกชุดแล้ว');return}plan=JSON.parse(JSON.stringify(r.draft));slot=plan.findIndex(x=>x.m===null||x.o===null);if(slot<0)slot=4;fitting();return}
+function receive(s,images){if(!s?.runway||s.stage!=='runway')return;state=s;updateTeams(s,images);let r=s.runway,me=s.me,k=[r.phase,s.round,r.ready.includes(me),r.planned[me],r.locked[me],r.counts[me]===s.round].join(':');if(r.phase==='fitting'&&fitDeadline6)fitDeadline6=deadline();if(k===screen)return;screen=k;stopActivity();warming10=false;round=s.round-1;posePlayed=false;
+ if(r.phase==='intro'){if(r.ready.includes(me)){waiting('พร้อมแล้ว');return}baseIntro();return}
+ if(r.phase==='fitting'){warming10=false;warmed10=true;if(r.planned[me]){waiting('ล็อกชุดแล้ว');return}plan=JSON.parse(JSON.stringify(r.draft));slot=plan.findIndex(x=>x.m===null||x.o===null);if(slot<0)slot=4;fitting();return}
  if(r.plan)plan=JSON.parse(JSON.stringify(r.plan));
  if(r.phase==='strategy'){updateSkills();if(r.locked[me])waiting('ล็อกสกิลแล้ว');else preTurn();return}
  if(r.phase==='walk'){if(r.counts[me]===s.round){waiting('ส่งคะแนนแล้ว');return}entrance();return}
@@ -25,7 +25,7 @@ function receive(s,images){if(!s?.runway||s.stage!=='runway')return;state=s;upda
  if(r.phase==='final'){if(r.ready.includes(me))waiting('รอเข้าสู่ห้องดำ');else announce3(0)}
 }
 window.addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin)return;let d=e.data;if(d?.type==='MW_RW_STATE')receive(d.state,d.portraits);if(d?.type==='MW_RW_ACK'){let f=requests.get(d.id);if(f){requests.delete(d.id);f(!!d.ok)}}});
-nextLesson=function(){if(lesson===5){let b=app.querySelector('.gold');if(b)b.disabled=true;ready();return}baseGuideNext()};
+passNetwork10=()=>send('rw_ready',null);
 startFit6=function(){if(fitDeadline6)return;fitDeadline6=deadline();fitLast6=91;fitTimer6=setInterval(tickFit6,150)};
 tickFit6=function(){if(!fitDeadline6)return;let box=document.getElementById('fitClock6');if(!box)return;let remaining=Math.max(0,fitDeadline6-Date.now()),sec=Math.ceil(remaining/1000);document.getElementById('fitTime6').textContent=sec+' s';document.getElementById('fitBar6').style.width=(remaining/900)+'%';box.classList.toggle('urgent6',sec<=30);box.classList.toggle('final6',sec<=10);if(sec!==fitLast6){if(sec<=30&&(sec%5===0||sec<=10))tone(sec<=10?740:440,.14);fitLast6=sec}if(!remaining){stopFit6();waiting('หมดเวลาจัดชุด • กำลังเติมช่องที่เหลือ')}};
 canMember4=function(i){let n=roster.length;if(slot===4&&n<5&&!plan.slice(0,2).some(p=>p.m===i))return false;if(slot<n&&plan.slice(0,n).some((p,j)=>j!==slot&&p.m===i))return false;return plan.filter((p,j)=>j!==slot&&p.m===i).length<2};

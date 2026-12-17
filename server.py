@@ -118,13 +118,30 @@ def black(s):
             p['privateTP']=0
         mood(team)
     if s['campaign']>=2 and not (s.get('runwayV6') and s['campaign']==2):s['stage']='done';return
+    for i,t in enumerate(s['teams']):
+        for p in t['members']:
+            p.update(fire=0,rally=0,grace=0,stress=0 if i==s['results'][0]['teamIndex'] else p.get('stress',0))
+            apply41(p)
     s['stage']='blackroom';s['black']=dict(winner=s['results'][0]['teamIndex'],losers=[r['teamIndex'] for r in s['results'][1:]],nominees=[],phase='prep',deadline=now()+60000,ready=[])
 def eligible(s,i):
     safe=s.get('runway',{}).get('safeIds',[])
     return [p for p in s['teams'][i]['members'] if not safe or p['id']!=safe[i]]
 def phase(b,k,sec):b['phase']=k;b['deadline']=now()+sec*1000
+def apply41(p):
+    p['edge']=sum(p.get(k,0) for k in ('fire','rally','grace'))-p.get('stress',0)-p.get('jealousy',0)
+    p['sigil']=' · '.join(label+str(p[k])+'%' for k,label in [('fire','🔥 ทั้งทีม +'),('rally','⚡ ฮึดสู้ +'),('grace','♥ กำลังใจ +'),('stress','⛓ กดดัน −'),('jealousy','💔 อิจฉา −')] if p.get(k))
+def spell41(s,v):
+    b=s['black'];n=b['survivors'][0]
+    for p in s['teams'][n['ti']]['members']:
+        if p['id']==n['id']:p[v]=15
+        elif v=='stress':p['rally']=10
+        apply41(p)
+    phase(b,'door',9)
 def eliminate(s,id):
-    b=s['black'];n=next(x for x in b['nominees'] if x['id']==id);t=s['teams'][n['ti']];p=next(x for x in t['members'] if x['id']==id);b['eliminated']={**n,'member':p,'memberIndex':t['members'].index(p)};b['survivors']=[x for x in b['nominees'] if x['id']!=id];t['members']=[x for x in t['members'] if x['id']!=id];phase(b,'door',9)
+    b=s['black'];n=next(x for x in b['nominees'] if x['id']==id);t=s['teams'][n['ti']];p=next(x for x in t['members'] if x['id']==id);b['eliminated']={**n,'member':p,'memberIndex':t['members'].index(p)};b['survivors']=[x for x in b['nominees'] if x['id']!=id];t['members']=[x for x in t['members'] if x['id']!=id] 
+    for x in t['members']:
+        x['fire']=min(20,5*2**max(0,3-len(t['members'])));apply41(x)
+    phase(b,'spell',20)
 def tick(s):
     n=now();st=s['stage']
     if st=='fill' and fill_turn(s) is None and all(len(t['members'])==4 for t in s['teams']):
@@ -144,6 +161,7 @@ def tick(s):
         if k=='pleas' and n>=b['deadline']:phase(b,'judge',60);return True
         if k=='judge' and n>=b['deadline']:
             x=min(b['nominees'],key=lambda x:(average(s,x['ti'],next(p for p in s['teams'][x['ti']]['members'] if p['id']==x['id'])),x['id']));eliminate(s,x['id']);return True
+        if k=='spell' and (n>=b['deadline'] or s['teams'][b['winner']].get('ai') and n>=b['deadline']-17000):spell41(s,'grace');return True
         if k=='door' and n>=b['deadline']:phase(b,'survivor',15);return True
     return False
 def action(s,i,b):
@@ -221,6 +239,8 @@ def action(s,i,b):
         z=s['black'];require(st=='blackroom' and z['phase']=='pleas' and i==z['winner']);phase(z,'judge',60)
     elif a=='eliminate':
         z=s['black'];require(st=='blackroom' and z['phase']=='judge' and i==z['winner'] and any(x['id']==arg for x in z['nominees']));eliminate(s,arg)
+    elif a=='spell':
+        require(st=='blackroom' and s['black']['phase']=='spell' and i==s['black']['winner'] and arg in ('stress','grace'));spell41(s,arg)
     elif a=='survivornext':
         z=s['black'];require(st=='blackroom' and z['phase']=='survivor' and now()>=z['deadline'] and i not in z['ready']);z['ready'].append(i)
         if len(z['ready'])==3:
@@ -367,11 +387,14 @@ def view(s,i):
         z['sent']=[x['ti'] for x in z['nominees']]
         if z['phase']=='prep':z['nominees']=[x for x in z['nominees'] if x['ti']==i]
         elif i!=z['winner']:z['nominees']=[]
-        if z['phase']=='door':
+        if z['phase']=='door' or z['phase']=='spell' and i!=z['winner']:
             e=z.pop('eliminated',None);z.pop('survivors',None)
             if e:
                 roster=v['teams'][e['ti']]['members']
                 roster.insert(e.get('memberIndex',len(roster)),e['member'])
+                for team41 in v['teams']:
+                    for x in team41['members']:
+                        for key41 in ('edge','sigil','rally','fire','grace','stress'):x.pop(key41,None)
     redact_briefs(z,i)
     for b in v.get('blackArchive',[]):redact_briefs(b,i)
     if s['stage']=='tvc':
@@ -430,7 +453,7 @@ def live_index():
         require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')
         html=html.replace(old,'<button onclick="mpOpen()">🌐 Multiplayer</button>'+old,1)
         html=html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
-    return html.replace("LIVE 39","LIVE 40")
+    return html
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass

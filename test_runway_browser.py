@@ -28,9 +28,9 @@ def run():
             frames=[p.frame_locator('#game') for p in pages]
             def child(i,expression):return pages[i].locator('#game').element_handle().content_frame().evaluate(expression)
             def wait(i,expression,timeout=8000):return pages[i].locator('#game').element_handle().content_frame().wait_for_function(expression,timeout=timeout)
-            for i in range(2):wait(i,"typeof state==='undefined' ? document.body.innerText.includes('แข่งขันพร้อมกัน') : true")
+            for i in range(2):wait(i,"typeof state==='undefined' ? document.body.innerText.includes('The Runway Queen') : true")
             for i in range(2):
-                child(i,"sound=false;guide();lesson=5;guide();nextLesson()")
+                child(i,"sound=false;startWarm10();steps=[10,9,10];live=false;counting3=false;warmResult10();warmNext10()")
             for i in range(2):frames[i].get_by_text('FITTING ROOM • จัดโชว์ 5 รอบ').wait_for(timeout=12000)
             # Select manually: 4-member and 3-member teams, with legal finale repeats.
             for i,ms in enumerate(([0,1,2,3,0],[0,1,2,2,0])):
