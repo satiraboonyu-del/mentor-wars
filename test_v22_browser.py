@@ -18,7 +18,7 @@ def main():
   for i in range(2):
    p=browser.new_context(viewport={'width':1100,'height':900}).new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.expose_function('pyFetch',bridge);p.set_content(html,wait_until='domcontentloaded',timeout=20000);p.evaluate('(html)=>window.testRunwayHtml=html',child_html);print('loaded',i,p.title(),p.evaluate('typeof MP'),flush=True);pages.append(p);p.evaluate('mpOpen()');p.locator('#mpName').fill('Tester '+str(i));p.locator('#mpColor').select_option(str(i));p.evaluate(f'mpAvatar({i})')
    if i==0:p.locator('#mpMode').select_option('2ai');p.evaluate('mpJoin(true)');p.wait_for_function('MP.active',timeout=8000);code=p.evaluate('MP.session.room')
-   else:p.locator('#mpCode').fill(code);p.evaluate('mpJoin(false)');p.wait_for_function('MP.active',timeout=8000)
+   else:p.locator('#guest40').click();p.locator('#mpCode').fill(code);p.evaluate('mpJoin(false)');p.wait_for_function('MP.active',timeout=8000)
    print('joined',i,code,errors,flush=True)
   p,q=pages;p.wait_for_function('MP.state.teams.length===2');p.evaluate("mpAction('start')");q.wait_for_function('MP.state.stage===\"audition\"');print('audition sync',errors,flush=True)
   for x in pages:x.evaluate("mpAction('ready')")

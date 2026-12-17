@@ -345,7 +345,7 @@ def redact_briefs(b,i):
     if e and e['ti']!=i:e.pop('brief',None)
 
 def view(s,i):
-    v=copy.deepcopy(s);v.pop('botPending',None);v['mode']=s.get('mode','3human');v['humanLimit']=human_limit(s);v['me']=i;v['serverTime']=now()
+    v=copy.deepcopy(s);v.pop('ops40',None);v.pop('botPending',None);v['mode']=s.get('mode','3human');v['humanLimit']=human_limit(s);v['me']=i;v['serverTime']=now()
     for j,t in enumerate(v['teams']):
         del t['token'];t.pop('botMemory',None);
         if j!=i:
@@ -396,6 +396,9 @@ def dispatch(path,method,body=None,token=''):
     """Shared HTTP request handler; also used in deterministic integration tests."""
     u=urlparse(path)
     with LOCK:
+        if method=='GET' and u.path=='/api/availability':
+            s=read(parse_qs(u.query).get('room',[''])[0].upper())
+            return dict(open=s['stage']=='lobby' and len(s['teams'])<human_limit(s),faces=[t['avatarIndex'] for t in s['teams']],colors=[t['colorIndex'] for t in s['teams']])
         if method=='GET' and u.path=='/api/state':
             code=parse_qs(u.query).get('room',[''])[0].upper();s=read(code);i=get_player(s,token)
             if drive(s):bump(s)
@@ -409,8 +412,16 @@ def dispatch(path,method,body=None,token=''):
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
+        op=b.get('op40')
+        if op is not None:
+            require(isinstance(op,str) and 1<=len(op)<=64,'Invalid operation')
+            ops=s.setdefault('ops40',{}).setdefault(str(i),[])
+            if op in ops:return view(s,i)
         if b.get('action') not in recovery.ACTIONS and drive(s):bump(s)
-        action(s,i,b);drive(s);bump(s);return view(s,i)
+        action(s,i,b)
+        if op is not None:
+            ops.append(op);del ops[:-64]
+        drive(s);bump(s);return view(s,i)
 def live_index():
     # Main index is the V22 upload with isolated solo key. Inject adapter once for Python service.
     html=(ROOT/'index.html').read_text(encoding='utf-8')
@@ -419,7 +430,7 @@ def live_index():
         require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')
         html=html.replace(old,'<button onclick="mpOpen()">🌐 Multiplayer</button>'+old,1)
         html=html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
-    return html
+    return html.replace("LIVE 39","LIVE 40")
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
@@ -430,7 +441,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,TypeError,IndexError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
     def do_GET(self):
         u=urlparse(self.path)
-        if u.path=='/api/state':self.api('GET');return
+        if u.path in ('/api/state','/api/availability'):self.api('GET');return
         if u.path=='/runway':
             p=ROOT/'prototypes/campaign2-runway.html';d=p.read_text().replace('</body>','<script src="/runway-network.js"></script></body>').encode('utf-8');self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d);return
         files={'/':'index.html','/index.html':'index.html','/v22':'index.html','/v22/':'index.html','/multiplayer.js':'multiplayer.js','/runway-network.js':'runway-network.js','/recover':'recovery.html','/Mentor-Wars-V22.html':'index.html'}
