@@ -474,7 +474,55 @@ def patch43(html):
     html=html.replace("block('04','Campaign 3','Academy　→　ห้องดำ'","block('04','Campaign 3','Academy → Private Class → MY LIPS → ห้องดำ'")
     html=html.replace("row('private',3,2,'Private Class','ฝึกเฉพาะตัว · 20 TP')","row('private',3,2,'Private Class','ฝึกก่อน MY LIPS · 40 s · 20 TP')")
     html=html.replace('.trialRow i{font:', '.blocks12 section:last-child .trialRow:nth-of-type(2){background:#392943;border-color:#e8b575;color:#ffe1ac}.trialRow i{font:',1)
-    return html.replace('LIVE 41','LIVE 43')
+    return patch44(html.replace('LIVE 41','LIVE 44'))
+
+def patch44(html):
+    if 'function burstScore44(' in html:return html
+    before,mark,film=html.partition('const TVC=(()=>{')
+    before=before.replace('.burst41{display:inline-grid;', '.burst41{display:inline-grid;justify-items:center;overflow:visible;touch-action:manipulation;').replace('.fly41{position:absolute;', '.fly41{pointer-events:none;position:absolute;')
+    changes=[
+      ('times=[4,3,3,4,4,3,3,6]', 'times=[6,5,5,5,6,5,4,9]'),
+      ('practice:90,take:39','practice:120,take:54'),
+      ('30 s','45 s'),('90 s','120 s'),('27–33 s','42–48 s'),
+      ('เดินเข้าเซตภายใน 3 s','เดินเข้าเซตภายใน 5 s'),
+      ('ต่อคำแล้วแตะรัวเพื่อรับโบนัส +8','ต่อคำให้ครบ แล้วกดวงกลมรัว ๆ ครั้งละ +1 ไม่จำกัดคะแนน'),
+      ('ms:30000','ms:45000'),('ms-30000','ms-45000'),('Math.min(36000','Math.min(51000'),
+      ('x.at>3000','x.at>5000'),('Math.max(0,3-(now()-x.at)','Math.max(0,5-(now()-x.at)'),
+      ('?6:36','?9:51'),("6 s'","9 s'"),(' / 6 s',' / 9 s'),('d>=33','d>=48'),
+      ("$('pos32').style.left=", "if(x.origin&&!x.single){$('note32').textContent=d<42?'กดรัว +1 • เข้าเวลา CUT ใน '+(42-d).toFixed(1)+' s':d<=48?'✓ CUT ได้เลย • ไม่เสียคะแนนเวลา':'เกินเวลา • กด CUT ทันที'}$('pos32').style.left="),
+      ('shuffle8(v>=75?[1,2]:[1,2,3])','shuffle8(v>=75||[0,1,2,5,6].includes(j)?[1,2]:[1,2,3])'),
+      ('<div class="speed41">','<div class="speed41" aria-label="เขียว เต็ม • เหลือง ลบ 1 • ส้ม ลบ 2">'),
+      ('x.word*4+x.taps-x.bad','x.word*4-x.bad'),
+      ('job.word*4+job.taps-job.bad','job.word*4-job.bad'),
+      ('split35(x,bonus)','split35(x,bonus);split35(x,x.taps);bonus+=x.taps'),
+      ('let r={ms,points:x.points,help:x.help,total}', 'let r={ms,points:x.points,help:x.help,total,taps:x.taps}'),
+      (' s　·　หักเวลา',' s　·　กดรัว +${r.taps||0}　·　หักเวลา'),
+      ('　·　จังหวะ ','　·　กดรัว +'),
+      ('function split35(x,n){for(let j=0;j<n;j++)x.points[pair()[(j+f.round)%2]]++}', 'function split35(x,n){let ids=pair();x.points[ids[f.round%2]]+=Math.ceil(n/2);x.points[ids[1-f.round%2]]+=Math.floor(n/2)}')
+    ]
+    for old,new in changes:film=film.replace(old,new)
+    a=film.index('function bonus(){')
+    b=film.index('function guide41()',a)
+    film=film[:a]+"""function burstScore44(x){
+ $('score35').textContent=x.points.reduce((a,b)=>a+b,0)+Math.max(0,12-x.bad)+x.taps
+ $('gain41').textContent='+'+x.taps
+}
+function bonus(){
+ let x=job;x.origin=now()||1
+ $('meter41').hidden=true
+ $('bubbles32').innerHTML='<div style="width:100%">My Lips. My Rules. My Reveal.</div><button type="button" class="burst41" id="tap41" onpointerdown="if(event.isPrimary&&event.button===0)TVC.tap()" onclick="if(event.detail===0)TVC.tap()" onkeydown="if(event.repeat)event.preventDefault()">กดรัว ๆ<b id="gain41"></b></button>'+btn('CUT ■','stop()','gold')
+ $('note32').textContent='แตะครั้งละ +1 ไม่จำกัดคะแนน • '+(x.single?'กด CUT เพื่อจบซ้อม':'กด CUT ช่วง 42–48 s')
+ burstScore44(x)
+}
+function tap(){
+ let x=job;if(!x?.origin||now()-x.start>=(x.single?9000:51000))return
+ x.taps++;burstScore44(x)
+ let el=$('tap41'),n=document.createElement('b');n.textContent='+1';n.className='fly41';n.style.left=(15+(x.taps*23)%60)+'%';el.append(n);setTimeout(()=>n.remove(),490)
+ el.animate([{transform:'scale(.92)'},{transform:'scale(1)'}],{duration:105})
+ sound(460+(x.taps%9)*42)
+}
+"""+film[b:]
+    return before+mark+film
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass

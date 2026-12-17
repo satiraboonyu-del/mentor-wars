@@ -1,5 +1,5 @@
 import random
-D={'reveal39':5,'walk':4,'appeal1':4,'appeal2':4,'message':12,'reply':4,'casting':75,'nominate':35,'intro':0,'guests':5,'hello':5,'double':5,'shield':5,'script':0,'throne':5,'door':5,'practice':90,'take':44,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':0}
+D={'reveal39':5,'walk':4,'appeal1':4,'appeal2':4,'message':12,'reply':4,'casting':75,'nominate':35,'intro':0,'guests':5,'hello':5,'double':5,'shield':5,'script':0,'throne':5,'door':5,'practice':120,'take':59,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':0}
 def start(s,n):
     s['stage']='tvc'
     s['film']=dict(round=1,records=[[],[],[]],used=[0]*3,picks=[None]*3,judges=random.sample([i for i in range(8) if all(t['avatarIndex']!=i for t in s['teams'])],2))
@@ -28,10 +28,17 @@ def check(x):
 def score(t,f,i,r):
     check(isinstance(r,dict))
     a=r.get('points');ms=r.get('ms');u=r.get('help');m=len(t['members'])
-    check(type(ms)==int and 0<=ms<=36000 and type(u)==int and 0<=u<=1+int(t['profile']['a']>=80)-f['used'][i])
-    check(isinstance(a,list) and len(a)==m and all(type(x)==int and 0<=x<=(53 if k in f['plans'][i][f['round']-1] else 0) for k,x in enumerate(a)) and sum(a)<=104)
+    check(type(ms)==int and 0<=ms<=51000 and type(u)==int and 0<=u<=1+int(t['profile']['a']>=80)-f['used'][i])
+    taps=r.get('taps',0)
+    check(type(taps)==int and taps>=0)
+    pair=f['plans'][i][f['round']-1]
+    check(isinstance(a,list) and len(a)==m and all(type(x)==int and x>=0 and (k in pair or x==0) for k,x in enumerate(a)))
+    base=a[:]
+    for pos,j in enumerate(pair):
+        base[j]-=taps//2+int(pos==f['round']%2 and taps%2)
+    check(all(0<=x<=50 for x in base) and sum(base)<=96)
     f['used'][i]+=u
-    return dict(points=a,ms=ms,total=max(0,sum(a)-5*((max(0,abs(ms-30000)-3000)+999)//1000)))
+    return dict(points=a,ms=ms,taps=taps,total=max(0,sum(a)-5*((max(0,abs(ms-45000)-3000)+999)//1000)))
 def finish(s,ids,n):
     f=s['film'];pool=f['eligible']
     check(isinstance(ids,list) and 1<=len(ids)<=2 and all(type(x)==int and x in pool for x in ids) and len(set(ids))==len(ids))
@@ -70,7 +77,7 @@ def action(s,i,b,n):
         else:line=0
         nominate(s,i,v);f.setdefault('lines38',[0]*3)[i]=line;f['ready'].append(i)
     elif k=='take' and a=='film':
-        check(isinstance(v,dict) and type(v.get('ms'))==int and len(f['records'][i])<r and n>=f['start']+3000+min(36000,v.get('ms',0))-1000)
+        check(isinstance(v,dict) and type(v.get('ms'))==int and len(f['records'][i])<r and n>=f['start']+3000+min(51000,v.get('ms',0))-1000)
         f['records'][i].append(score(s['teams'][i],f,i,v))
     elif k=='choose' and a=='sendFilm':
         check(type(v)==int and v in range(3) and f['picks'][i] is None);f['picks'][i]=v
@@ -91,7 +98,7 @@ def drive(s,n):
                 pts=[0]*len(t['members'])
                 if t.get('ai'):
                     for j in f['plans'][i][r-1]:pts[j]=random.randint(32,46)
-                a[i].append(dict(points=pts,total=sum(pts),ms=30000 if t.get('ai') else 36000))
+                a[i].append(dict(points=pts,total=sum(pts),ms=45000 if t.get('ai') else 51000))
         dest='board'
     elif k=='board':
         dest='choose' if r==3 else 'take'
@@ -100,7 +107,7 @@ def drive(s,n):
         for i in range(3):
             if p[i]==None:p[i]=max(range(3),key=lambda j:a[i][j]['total'])
         chosen=[a[i][p[i]] for i in range(3)]
-        rank=f['rank']=sorted(range(3),key=lambda i:(-chosen[i]['total'],abs(chosen[i]['ms']-30000),i))
+        rank=f['rank']=sorted(range(3),key=lambda i:(-chosen[i]['total'],abs(chosen[i]['ms']-45000),i))
         f['safe']=[t['members'][max((j for j in f['plans'][i][p[i]] if not t['members'][j].get('guest35')),key=lambda j:x['points'][j])]['id'] for i,(t,x) in enumerate(zip(teams,chosen))]
         f['eligible']=[m['id'] for i in rank[:0:-1] for m in teams[i]['members'] if m['id'] not in f['safe']]
         s['results']=[dict(teamIndex=i,rank=j+1,name=teams[i]['name'],total=chosen[i]['total'],reward=0,shots=[]) for j,i in enumerate(rank)]
