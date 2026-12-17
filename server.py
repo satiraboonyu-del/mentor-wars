@@ -146,10 +146,6 @@ def tick(s):
             x=min(b['nominees'],key=lambda x:(average(s,x['ti'],next(p for p in s['teams'][x['ti']]['members'] if p['id']==x['id'])),x['id']));eliminate(s,x['id']);return True
         if k=='door' and n>=b['deadline']:phase(b,'survivor',15);return True
     return False
-def training_exit3(s,t):
-    if s['campaign']!=3:return
-    t['trainingDone']=True;t.pop('trainEnd23',None)
-    if all(q['trainingDone'] for q in s['teams']):tvc.start(s,now())
 def action(s,i,b):
     a=b.get('action');t=s['teams'][i];st=s['stage'];arg=b.get('value');
     if st=='done' and a=='continue3':
@@ -200,13 +196,14 @@ def action(s,i,b):
             grow(p,sum(p['s'])-before)
             p['classes44']=p.get('classes44',0)+1
         t['log'].append(c[0]+' • ทั้งทีม')
-    elif a=='classdone':require(st=='academy' and not t['classDone']);t['classDone']=True;t['trainEnd23']=now()+40000;t['private8']={str(p['id']):p['s'][:] for p in t['members']};training_exit3(s,t)
+    elif a=='classdone':require(st=='academy' and not t['classDone']);t['classDone']=True;t['trainEnd23']=now()+40000;t['private8']={str(p['id']):p['s'][:] for p in t['members']}
     elif a=='private':
         require(st=='academy' and t['classDone'] and not t['trainingDone'] and t['tp']>=2);k=integer(b.get('skill'),0,5);p=next((p for p in t['members'] if p['id']==arg),None);require(p and p['s'][k]<100);before=p['s'][k];p['s'][k]=min(100,p['s'][k]+(1 if p['s'][k]>=80 else 2));grow(p,p['s'][k]-before);p['privateTP']=p.get('privateTP',0)+2;mood(t);t['tp']-=2;t['log'].append(p['n']+' • Private '+str(k+1))
     elif a=='traindone':
         require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True;t.pop('trainEnd23',None)
         if all(t['trainingDone'] for t in s['teams']):
-            if s.get('runwayV6') and s['campaign']==2:rw.start(s,now())
+            if s['campaign']==3:tvc.start(s,now())
+            elif s.get('runwayV6') and s['campaign']==2:rw.start(s,now())
             else:
                 s['stage']='campaign'
                 if s.get('campaignSync') and s['campaign']==1:s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]

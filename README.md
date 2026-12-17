@@ -1,4 +1,14 @@
-# MENTOR WARS LIVE V22 — Multiplayer integration candidate
+# MENTOR WARS LIVE V38
+
+Local testing only. Run python3 server.py and visit http://localhost:8000. Campaign 03 includes casting, two leads per take, guest substitutes for short rosters and one nominee per losing team.
+
+MY LIPS • กดไปต่อเพื่อเปิดตัวแขกรับเชิญ อ่านคำประกาศ 3 ช่วง ช่วงละ 5 s ดูบททั้ง 8 คิว แล้วจึงเริ่มซ้อม 90 s เมื่อทุกทีมพร้อม หลัง Academy มี Private Class 40 s หลังพักเซฟจะเข้าห้องดำรอบที่ 3 ผู้ชนะมีสิทธิ์เลือกออกได้ 1–2 คน
+
+Multiplayer → ทดลอง Campaign 03 · MY LIPS โดยตรง → สร้างห้อง ทดสอบได้ทั้ง 3 คนและ 2 คน + AI เซฟแยกจากฤดูกาลหลัก หากหลุดระหว่างเทค ใช้แท็บเดิมรีเฟรชแล้วเลือกกลับห้องทดลอง เวลาเดินต่อระหว่างหลุด
+
+Campaign 03 • MY LIPS — ทดลองแต่ละด่าน → Campaign 3 · MY LIPS หรือเล่นต่อหลังห้องดำ 2. ซ้อม 90 s ถ่าย 3 เทค เลือกส่ง 1 เทค คะแนนสูงสุดรายทีมในเทคที่ส่งปลอดภัย ผู้ชนะเลือกออก 1–2 คน เมื่อหมดเวลาระบบเลือก 2 คนแรกตามลำดับทีมอันดับ 3 แล้วอันดับ 2. คะแนนรายคิวคำนวณบนเครื่องผู้เล่น เซิร์ฟเวอร์ตรวจเพดานและหักคะแนนเวลา เหมาะกับห้องเพื่อนเล่น
+
+Academy และ Private Class มีเวลาอย่างละ 40 วินาทีต่อทีม เมื่อหมดเวลาจะใช้ผลที่ยืนยันแล้วและไปต่ออัตโนมัติ ภาพผู้ชนะหลังเปิดประตูใช้ชุดเดียวกับหน้าตัดสิน วงล้อชะลอ 3 วินาที โค้ดวงล้อและสรุปภาพอัตโนมัติอยู่ใน index.html แล้ว ให้ใช้ server.py คู่กับไฟล์ในชุดนี้
 
 ## เปิดเล่น
 - Railway / Python server: `python3 server.py` (Python 3.10+), เปิด `http://localhost:8000` หรือโดเมน Railway ของบริการเดิม
@@ -24,3 +34,5 @@
 - `python3 test_v22_browser.py` — smoke test โดย Playwright + Chromium; จำลอง HTTP transport; ยังไม่ยืนยัน full season บน Railway
 - คะแนนมินิเกมมาจาก client และตรวจรูปแบบฝั่ง server ไม่ใช่ anti-cheat สมบูรณ์
 - สาขาทดสอบ ไม่ merge/deploy อัตโนมัติจนกว่าจะตรวจสอบระบบจริงและ Volume
+
+เลือกสายเมนเทอร์ได้ 6 สาย ย้าย 1 หรือ 5 แต้มได้ในหน้าเลือกสาย เกจตัวอย่างแสดงจังหวะแรกและรันเวย์ชุดแรก เปิดอินเทอร์เน็ตเพื่อโหลดฟอนต์จาก Google Fonts
