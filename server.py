@@ -474,7 +474,46 @@ def patch43(html):
     html=html.replace("block('04','Campaign 3','Academy　→　ห้องดำ'","block('04','Campaign 3','Academy → Private Class → MY LIPS → ห้องดำ'")
     html=html.replace("row('private',3,2,'Private Class','ฝึกเฉพาะตัว · 20 TP')","row('private',3,2,'Private Class','ฝึกก่อน MY LIPS · 40 s · 20 TP')")
     html=html.replace('.trialRow i{font:', '.blocks12 section:last-child .trialRow:nth-of-type(2){background:#392943;border-color:#e8b575;color:#ffe1ac}.trialRow i{font:',1)
-    return patch46(patch45(patch44(html.replace('LIVE 41','LIVE 46'))))
+    return patch47(patch46(patch45(patch44(html.replace('LIVE 41','LIVE 47')))))
+
+def patch47(html):
+    before,mark,film=html.partition('const TVC=(()=>{')
+    if 'function question47(' in film:return html
+    def section(src,start,end,new):
+        a=src.index(start);return src[:a]+new+src[src.index(end,a):]
+    film=section(film,'const acts=[','let previous33=',"""const line36=j=>cues[j][1]
+const times=[6,4,4,4,5,4,4,9],dur="""+film.split('],dur=',1)[1].split('let previous33=',1)[0])
+    film=section(film,'function bubbles36(){','function deadline46(', """function question47(){
+ let x=job,j=x.j,options=j===7?['My Lips. My Rules. My Reveal.','My Lips. My Look. My Reveal.','My Lips. My Rules. My Rush.']:cues[j].slice(1,4)
+ $('bubbles32').innerHTML=x.order.map(i=>btn(options[i-1],j===7?'word('+i+')':'answer('+i+')',j!==7&&actor(j).s[2]>=60&&i===3?'mist32':'bubble32')).join('')
+}
+function word(i){
+ let x=job;if(!x||x.j!==7||now()<x.start||x.word||deadline46(x))return
+ if(i!==1){x.bad+=3;flash35(-3);sound(100);$('note32').textContent='ผิดประโยค −3 · ลองใหม่';return}
+ let gain=Math.max(0,12-cost41(x)-x.bad);x.word=3;x.bad=12-gain;flash35(gain);sound(610);bonus()
+}
+""")
+    film=section(film,' if(i)x.loss+=cost41(x);',' let pt=i?', ' if(i)x.loss=cost41(x);\n')
+    film=section(film,'if(job.j<7)bubbles36();',' return true','if(job.word===3)bonus();else question47();if(job.auto)$(\'tools32\').textContent=\'♫ Magic Moment…\'}\n')
+    film=section(film,'<div id="bubbles32">','<p id="note32">','<div id="bubbles32"></div>')
+    for a,b in [
+        ('if(j===7)puzzle();else bubbles36();','question47();'),
+        ('/(x.j===7?3:acts[x.j].length)','/(x.j===7?2:1)'),
+        ('v>=75||[0,1,2,5,6].includes(j)','(j!==7&&v>=75)||[0,1,2,5,6].includes(j)'),
+        ('54000','40000'),('54 s','40 s'),('?9:54','?9:40'),('take:57','take:43'),
+        ('x.at>5000','x.at>4000'),('Math.max(0,5-(now()-x.at)','Math.max(0,4-(now()-x.at)'),
+        ('เดินเข้าเซตภายใน 5 s','เดินเข้าเซตภายใน 4 s'),
+        ('จำลำดับแล้วแตะฟองคำตอบ','เลือกคำตอบเต็มชุด 1 ข้อต่อคิว'),
+        ('เลือกแต่ละแอ็กชันตอนเขียว','ตอบตอนแถบเขียวได้คะแนนเต็ม'),
+        ('ต่อคำให้ครบ','เลือก Tagline ให้ถูก'),('เรียงคำ +','Tagline +'),('ผิดคำ −','หัก −'),
+        ('คิวแอ็กชัน','คิวท่าทาง'),('จำคิวแล้วเลือกให้ไว','เลือกคำตอบที่ตรงกับบททั้งชุด'),
+        ("+(n>0&&job.j===7?4:0)",""),
+        ("+btn('ตัดเร็ว ›','skip()')",""),
+        ("'ค้างช็อตอีก '","'คิวถัดไปใน '"),
+        ("if(x.j===7&&x.word<3","if(x.j===7&&!x.word"),
+        ("x.part=0;","")
+    ]:film=film.replace(a,b)
+    return before+mark+film
 
 def patch46(html):
     before,mark,film=html.partition('const TVC=(()=>{')
