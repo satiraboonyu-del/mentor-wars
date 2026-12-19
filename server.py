@@ -474,7 +474,45 @@ def patch43(html):
     html=html.replace("block('04','Campaign 3','Academy　→　ห้องดำ'","block('04','Campaign 3','Academy → Private Class → MY LIPS → ห้องดำ'")
     html=html.replace("row('private',3,2,'Private Class','ฝึกเฉพาะตัว · 20 TP')","row('private',3,2,'Private Class','ฝึกก่อน MY LIPS · 40 s · 20 TP')")
     html=html.replace('.trialRow i{font:', '.blocks12 section:last-child .trialRow:nth-of-type(2){background:#392943;border-color:#e8b575;color:#ffe1ac}.trialRow i{font:',1)
-    return patch47(patch46(patch45(patch44(html.replace('LIVE 41','LIVE 47')))))
+    return patch48(patch47(patch46(patch45(patch44(html.replace('LIVE 41','LIVE 48'))))))
+
+def patch48(html):
+    before,mark,film=html.partition('const TVC=(()=>{')
+    if 'function puzzle48(' in film:return html
+    before=before.replace('</style>', '''
+    #film32 .tagline48{width:100%;padding:10px 4px;text-align:center;font-size:clamp(19px,4vw,27px);line-height:1.7;font-weight:700;letter-spacing:.02em}
+    #film32 .tagline48 .filled48{color:#78ffb0}
+    #film32 .tagline48 .current48{color:#ffe1a4;border-bottom:2px solid #ffe1a4;padding-bottom:2px}
+    #film32 .tagline48 small{display:block;font-size:13px;letter-spacing:0;color:#e5d5e7}
+    </style>''',1)
+    a=film.index('function question47(){')
+    b=film.index('function deadline46(',a)
+    film=film[:a]+'''const words48=['LIPS','RULES','REVEAL']
+function puzzle48(){
+ let x=job
+ if(x.word>=words48.length){bonus();return}
+ let phrase=words48.map((w,i)=>'My '+(i<x.word?'<span class="filled48">'+w+'</span>':'<span class="'+(i===x.word?'current48':'')+'">__</span>')+'.').join(' ')
+ $('bubbles32').innerHTML='<div class="tagline48">'+phrase+'<small>เติมคำที่ '+(x.word+1)+' / 3</small></div>'+shuffle8([words48[x.word],'LOOK','RUSH']).map(w=>btn(w,"word('"+w+"')",'bubble32')).join('')
+}
+function question47(){
+ let x=job,j=x.j
+ if(j===7){puzzle48();return}
+ let options=cues[j].slice(1,4)
+ $('bubbles32').innerHTML=x.order.map(i=>btn(options[i-1],'answer('+i+')',actor(j).s[2]>=60&&i===3?'mist32':'bubble32')).join('')
+}
+function word(w){
+ let x=job
+ if(!x||x.j!==7||now()<x.start||x.word>=3||deadline46(x))return
+ if(w!==words48[x.word]){x.bad+=3;flash35(-3);sound(100);$('note32').style.color='#ff8793';$('note32').textContent='ผิดคำ −3 · ลองใหม่';return}
+ let loss=cost41(x);x.bad+=loss;x.word++;flash35(4-loss);sound(610)
+ if(x.word<3){puzzle48();$('note32').style.color='#78ffb0';$('note32').textContent='✓ ถูกต้อง +'+(4-loss)+' · เติมคำต่อไป'}else bonus()
+ remember33()
+}
+'''+film[b:]
+    film=film.replace('/(x.j===7?2:1)','/(x.j===7?3:1)')
+    film=film.replace('เลือก Tagline ให้ถูก','เติม Tagline ทั้ง 3 คำให้ครบ')
+    film=film.replace('คำตอบเต็มชุด 1 ข้อต่อคิว','คำตอบเต็มชุด 1 ข้อต่อคิว 01–07 · คิว 08 เติมคำ 3 ช่อง')
+    return before+mark+film
 
 def patch47(html):
     before,mark,film=html.partition('const TVC=(()=>{')
