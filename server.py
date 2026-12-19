@@ -3,6 +3,7 @@ import json, sqlite3, threading, time, random, secrets, string, os, math, copy
 import runway as rw
 import tvc
 import zero,battle
+from door61 import patch61
 import functools,base64,gzip
 import recovery_lobby as recovery
 from pathlib import Path
@@ -509,7 +510,7 @@ def live_index():
     if not parts:raise RuntimeError('V60 assets missing')
     instructions=json.loads(gzip.decompress(base64.b64decode(''.join(p.read_text() for p in parts))))
     html=''.join(original[x[0]:x[0]+x[1]] if isinstance(x,list) else x for x in instructions)
-    return html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
+    return patch61(html).replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
 
 def patch43(html):
     # The previous opening panel remains in the DOM while the game iframe is active.
