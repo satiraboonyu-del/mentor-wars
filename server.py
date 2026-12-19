@@ -2,6 +2,8 @@
 import json, sqlite3, threading, time, random, secrets, string, os, math, copy
 import runway as rw
 import tvc
+import zero
+import functools,base64,gzip
 import recovery_lobby as recovery
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -117,14 +119,14 @@ def black(s):
         for p in team['members']:
             p['privateTP']=0
         mood(team)
-    if s['campaign']>=2 and not (s.get('runwayV6') and s['campaign']==2):s['stage']='done';return
+    if s['campaign']>=2 and not (s.get('runwayV6') and s['campaign']==2 or s['campaign']==4):s['stage']='done';return
     for i,t in enumerate(s['teams']):
         for p in t['members']:
             p.update(fire=0,rally=0,grace=0,stress=0 if i==s['results'][0]['teamIndex'] else p.get('stress',0))
             apply41(p)
     s['stage']='blackroom';s['black']=dict(winner=s['results'][0]['teamIndex'],losers=[r['teamIndex'] for r in s['results'][1:]],nominees=[],phase='prep',deadline=now()+60000,ready=[])
 def eligible(s,i):
-    safe=s.get('runway',{}).get('safeIds',[])
+    safe=s.get('runway',{}).get('safeIds',[]) if s['campaign']==2 else []
     return [p for p in s['teams'][i]['members'] if not safe or p['id']!=safe[i]]
 def phase(b,k,sec):b['phase']=k;b['deadline']=now()+sec*1000
 def apply41(p):
@@ -162,13 +164,19 @@ def tick(s):
         if k=='judge' and n>=b['deadline']:
             x=min(b['nominees'],key=lambda x:(average(s,x['ti'],next(p for p in s['teams'][x['ti']]['members'] if p['id']==x['id'])),x['id']));eliminate(s,x['id']);return True
         if k=='spell' and (n>=b['deadline'] or s['teams'][b['winner']].get('ai') and n>=b['deadline']-17000):spell41(s,'grace');return True
-        if k=='door' and n>=b['deadline']:phase(b,'survivor',15);return True
+        if k=='door' and n>=b['deadline']:phase(b,'survivor',20);return True
+        if k=='survivor' and n>=b['deadline']:
+            s['blackArchive'].append(b);s['black']=None
+            if s['campaign']==4:s['stage']='done'
+            else:s['campaign']+=1;training(s)
+            return True
     return False
 def action(s,i,b):
     a=b.get('action');t=s['teams'][i];st=s['stage'];arg=b.get('value');
     if st=='done' and a=='continue3':
         require(s['campaign']==2 and s.get('runwayV6') and i==0)
         s['campaign']=3;training(s);return
+    if st=='zero':zero.action(s,i,b,now());return
     if st=='tvc':tvc.action(s,i,b,now());return
     if st=='runway':rw.action(s,i,b,now());return
     if a in recovery.ACTIONS:
@@ -180,7 +188,11 @@ def action(s,i,b):
     elif a=='start':
         require(st=='lobby' and i==0 and len(s['teams'])==human_limit(s),'จำนวนเมเทอร์จริงยังไม่ครบ');
         if human_limit(s)==2:add_bot(s)
-        if s.get('lab42'):
+        if s.get('lab55'):
+            s['campaign']=4
+            for j,t in enumerate(s['teams']):t['members']=copy.deepcopy(s['pool'][j*4:j*4+4])
+            zero.start(s,now())
+        elif s.get('lab42'):
             s['campaign']=2
             for j,t in enumerate(s['teams']):t['members']=copy.deepcopy(s['pool'][j*4:j*4+4])
             rw.start(s,now())
@@ -214,7 +226,7 @@ def action(s,i,b):
         require(st=='fill' and fill_turn(s)==i,'ยังไม่ถึงคิว');p=next((p for p in remaining(s) if p['id']==arg),None);require(p);t['members'].append(copy.deepcopy(p));
         if fill_turn(s) is None:training(s)
     elif a=='learn':
-        require(st=='academy' and not t['classDone']);c=DATA['classes'][integer(arg,0,17)];require(t['fund']>=c[1] and all(p.get('classes44',0)<2 for p in t['members']),'เงินหรือสิทธิ์ไม่พอ');t['fund']-=c[1]
+        require(st=='academy' and not t['classDone']);c=DATA['classes'][integer(arg,0,len(DATA['classes'])-1)];require(t['fund']>=c[1] and all(p.get('classes44',0)<2 for p in t['members']),'เงินหรือสิทธิ์ไม่พอ');t['fund']-=c[1]
         for p in t['members']:
             before=sum(p['s'])
             for k,v in [(c[2],c[3]),(c[4],c[5])]:p['s'][k]=min(100,p['s'][k]+(math.ceil(v/2) if p['s'][k]>=80 else v))
@@ -227,7 +239,8 @@ def action(s,i,b):
     elif a=='traindone':
         require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True;t.pop('trainEnd23',None)
         if all(t['trainingDone'] for t in s['teams']):
-            if s['campaign']==3:tvc.start(s,now())
+            if s['campaign']==4:zero.start(s,now())
+            elif s['campaign']==3:tvc.start(s,now())
             elif s['campaign']==2:s['runwayV6']=True;rw.start(s,now())
             else:
                 s['stage']='campaign'
@@ -240,7 +253,7 @@ def action(s,i,b):
             if s['round']==5:results(s)
             else:s['round']+=1
     elif a=='nominate':
-        z=s['black'];require(st=='blackroom' and z['phase']=='prep' and i in z['losers'] and not any(x['ti']==i for x in z['nominees']));require(any(p['id']==arg for p in eligible(s,i)),'สมาชิก Safe Zone ห้ามส่งเข้าห้องดำ');z['nominees'].append(dict(ti=i,id=arg,brief=integer(b.get('brief'),0,9)))
+        z=s['black'];require(st=='blackroom' and z['phase']=='prep' and i in z['losers'] and not any(x['ti']==i for x in z['nominees']));require(any(p['id']==arg for p in eligible(s,i)),'สมาชิก Safe Zone ห้ามส่งเข้าห้องดำ');z['nominees'].append(dict(ti=i,id=arg,brief=integer(b.get('brief'),0,11 if s['campaign']==4 else 9)))
         if len(z['nominees'])==2:phase(z,'throne',5)
     elif a=='pleasdone':
         z=s['black'];require(st=='blackroom' and z['phase']=='pleas' and i==z['winner']);phase(z,'judge',60)
@@ -308,7 +321,7 @@ def bot_plan(s,i):
             if count<2 and t['fund']>=13500:
                 # Reserve money for future rounds; choose photo/acting courses.
                 tier=2 if t['fund']>=121500 else 1 if t['fund']>=67500 else 0
-                cmd=dict(action='learn',value=(12 if count==0 else 6)+tier)
+                cmd=dict(action='learn',value=(9 if s['campaign']==4 and count==1 else 0 if count==0 else 6)+tier)
             else:cmd=dict(action='classdone')
         elif t['tp']>=2 and any(p['s'][j]<100 for p in t['members'] for j in (2,4,5)):
             p,j=min(((p,j) for p in t['members'] for j in (2,4,5) if p['s'][j]<100),key=lambda x:x[0]['s'][x[1]]);cmd=dict(action='private',value=p['id'],skill=j);delay=350
@@ -328,7 +341,30 @@ def bot_plan(s,i):
 def drive(s):
     if s['stage']=='campaign' and s['campaign']==2 and not any(s['shots']) and all(3<=len(t['members'])<=5 for t in s['teams']):
         s['runwayV6']=True;rw.start(s,now());return True
-    if s['stage']=='tvc':return tvc.drive(s,now())
+    if s['stage']=='zero':
+        z=s['zero']
+        if z['phase']=='total' and (now()>=z['end'] or all(i in z['ready'] or t.get('ai') for i,t in enumerate(s['teams']))):
+            s['results']=zero.results(s)
+            for j,row in enumerate(s['results']):
+                row['reward']=[36000,30000,24000][j];s['teams'][row['teamIndex']]['fund']+=row['reward']
+            s['history'].append(dict(no=4,results=copy.deepcopy(s['results'])))
+            black(s);return True
+        return zero.drive(s,now())
+    if s['stage']=='tvc':
+        f=s['film']
+        if f['phase']=='final' and now()>=f['end']:
+            for i,t in enumerate(s['teams']):
+                rec=f['records'][i][f['picks'][i]]
+                roster=f.get('roster37',[x['members'] for x in s['teams']])[i]
+                shots=[dict(talent=p['n'],score=rec['points'][j],round=f['picks'][i]+1,pose='MY LIPS',success=True) for j,p in enumerate(roster) if j<len(rec['points']) and rec['points'][j]]
+                for h in s['history']:
+                    if h['no']==3:
+                        next(x for x in h['results'] if x['teamIndex']==i)['shots']=shots
+                for p in t['members']:
+                    p.update(fire=p.get('rally38',0),grace=15 if p.get('morale38')==15 else 0,rally=10 if p.get('morale38')==10 else 0,stress=15 if p.get('morale38')==-15 else 0)
+                    apply41(p)
+            s['campaign']=4;training(s);return True
+        return tvc.drive(s,now())
     handled,changed=recovery.drive(s,now())
     if handled:return changed
     if s['stage']=='runway':
@@ -421,6 +457,7 @@ def view(s,i):
             for j,row in enumerate(f['records']):
                 if i!=j and len(row)==f['round']:row[-1]={}
         if f['phase']=='choose':f['picks']=[p if i==j else None for j,p in enumerate(f['picks'])]
+    zero.redact(v,s,i)
     rw.redact(v,s,i)
     recovery.redact(v,s,now())
     return v
@@ -440,7 +477,7 @@ def dispatch(path,method,body=None,token=''):
             while True:
                 code=''.join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(6))
                 if not DB.execute('select 1 from rooms where code=?',(code,)).fetchone():break
-            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=True,lab42=b.get('lab42') is True,mode=mode,lab33=b.get('lab33') is True,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
+            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=True,lab42=b.get('lab42') is True,lab55=b.get('lab55') is True,mode=mode,lab33=b.get('lab33') is True,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
@@ -454,15 +491,14 @@ def dispatch(path,method,body=None,token=''):
         if op is not None:
             ops.append(op);del ops[:-64]
         drive(s);bump(s);return view(s,i)
+@functools.lru_cache(maxsize=1)
 def live_index():
-    # Main index is the V22 upload with isolated solo key. Inject adapter once for Python service.
-    html=(ROOT/'index.html').read_text(encoding='utf-8')
-    if '<script src="/multiplayer.js"></script>' not in html:
-        old='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-        require(old in html and html.endswith('</script></html>\n') or old in html and html.endswith('</script></html>'),'V22 index mismatch')
-        html=html.replace(old,'<button onclick="mpOpen()">🌐 Multiplayer</button>'+old,1)
-        html=html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
-    return patch43(html)
+    original=(ROOT/'index.html').read_text(encoding='utf-8')
+    parts=sorted(ROOT.glob('live55-*.txt'))
+    if not parts:raise RuntimeError('V55 assets missing')
+    instructions=json.loads(gzip.decompress(base64.b64decode(''.join(p.read_text() for p in parts))))
+    html=''.join(original[x[0]:x[0]+x[1]] if isinstance(x,list) else x for x in instructions)
+    return html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
 
 def patch43(html):
     # The previous opening panel remains in the DOM while the game iframe is active.
@@ -474,7 +510,84 @@ def patch43(html):
     html=html.replace("block('04','Campaign 3','Academy　→　ห้องดำ'","block('04','Campaign 3','Academy → Private Class → MY LIPS → ห้องดำ'")
     html=html.replace("row('private',3,2,'Private Class','ฝึกเฉพาะตัว · 20 TP')","row('private',3,2,'Private Class','ฝึกก่อน MY LIPS · 40 s · 20 TP')")
     html=html.replace('.trialRow i{font:', '.blocks12 section:last-child .trialRow:nth-of-type(2){background:#392943;border-color:#e8b575;color:#ffe1ac}.trialRow i{font:',1)
-    return patch48(patch47(patch46(patch45(patch44(html.replace('LIVE 41','LIVE 48'))))))
+    return patch49(patch48(patch47(patch46(patch45(patch44(html.replace('LIVE 41','TRIAL 49')))))))
+
+def patch49(html):
+    before,mark,film=html.partition('const TVC=(()=>{')
+    if 'function nominations49(' in film:return html
+    before=before.replace('</style>', '''
+    #nom49{--accent49:#ffe0a1;display:grid;gap:16px;text-align:left}
+    #nom49 .script49{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+    #nom49 .script49 button{display:block;text-align:left;white-space:normal;width:100%;margin:4px 0;padding:11px 12px;min-height:48px;font-size:14px;border-color:#735976}
+    #nom49 .script49 button[aria-pressed=true]{background:#504126;color:#fff4d4;border:2px solid #ffdd94;box-shadow:0 0 0 2px #ffdd9422}
+    #nom49 .nomgrid49{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+    #nom49 .card49{min-width:0;margin:0;padding:13px;background:#1a1423;border:1px solid #5d4d6b;border-top:3px solid var(--team45);border-radius:15px}
+    #nom49 .card49[data-safe=true]{border-color:#61cba0}
+    #nom49 .card49[data-selected=true]{outline:2px solid #ffdb91;outline-offset:2px}
+    #nom49 .status49{display:inline-block;padding:4px 9px;border-radius:8px;background:#362a40;font-size:12px}
+    #nom49 .status49.safe49{background:#163e30;color:#a0ffd2}
+    #nom49 .card49 .profile45 img{width:76px;height:92px}
+    #nom49 .card49 h4{margin:8px 0}
+    #nom49 .confirm49{position:sticky;bottom:0;z-index:5;padding:12px;background:#21192bee;backdrop-filter:blur(8px);border:1px solid #b59b67;border-radius:14px;box-shadow:0 -3px 16px #0005}
+    #nom49 .confirm49 button{width:100%;margin:8px 0 0}
+    #nom49 .quote49{color:#ffe1a4;display:block;margin:4px 0;font-size:14px}
+    #nom49 details>summary{cursor:pointer;padding:12px 0}
+    </style>''',1)
+    a=film.index('async function nominate35(id){')
+    b=film.index('function boost38',a)
+    film=film[:a]+'''let line49=0,nom49=null,busy49=false
+const lines38=[
+ 'ให้หนูพิสูจน์ตัวเองอีกครั้งนะคะ',
+ 'หนูยังมีอีกหลายอย่างที่ไม่ได้แสดงให้เห็นค่ะ',
+ 'หนูอยากกลับไปสู้เพื่อทีม หนูจะไม่ทำให้ผิดหวังค่ะ',
+ 'หนูรู้ว่าทำได้ดีกว่านี้ ขออีกโอกาสนะคะ',
+ 'หนูยอมรับข้อผิดพลาด และพร้อมเรียนรู้ค่ะ',
+ 'ขอให้ตัดสินหนูจากสิ่งที่หนูพัฒนามาตลอดนะคะ',
+ 'หนูไม่อยากให้ความพลาดครั้งนี้เป็นครั้งสุดท้ายค่ะ',
+ 'หนูขอพิสูจน์ว่าคะแนนวันนี้ไม่ได้กำหนดอนาคตของหนูค่ะ',
+ 'หนูไม่ได้มาถึงตรงนี้เพื่อยอมแพ้ค่ะ',
+ 'หนูพร้อมรับทุกคำวิจารณ์ แต่ขอโอกาสกลับไปสู้ค่ะ',
+ 'ถ้าหนูได้อยู่ต่อ ทุกคนจะเห็นหนูที่แข็งแกร่งกว่าเดิมค่ะ',
+ 'หนูเชื่อว่าตัวเองคู่ควรกับโอกาสครั้งนี้ค่ะ'
+]
+const groups49=[['ขอโอกาส',[0,1,3,6]],['จริงใจและรับผิดชอบ',[2,4,5,9]],['มั่นใจและพร้อมสู้',[7,8,10,11]]]
+function eligible49(id){return f.phase==='nominate'&&f.rank[0]!==me&&f.nom[me]==null&&cast().some(p=>p.id===id&&!p.guest35&&!f.safe.includes(p.id))}
+function pickLine49(i){if(f.phase!=='nominate'||busy49||!Number.isInteger(i)||i<0||i>=lines38.length||f.nom[me]!=null)return;line49=i;draw()}
+function pickNom49(id){if(!busy49&&eligible49(id)){nom49=id;draw()}}
+async function nominate35(id=nom49){
+ if(busy49||!eligible49(id))return
+ let line=line49
+ if(net){busy49=true;let k=key;draw();try{await send('nom35',[id,line])}finally{busy49=false;if(key===k)draw()}}
+ else{f.lines38=f.lines38||[0,0,0];f.lines38[me]=line;f.nom[me]=id;phase('walk')}
+}
+'''+film[b:]
+    a=film.index('function nominations(){')
+    b=film.index('function candidate45(',a)
+    film=film[:a]+'''function roster49(i,selectable){
+ let t=s.teams[i],rec=chosen(i),played=pair(i,f.picks[i])
+ return '<div class="nomgrid49">'+t.members.map((p,j)=>{
+   let safe=f.safe.includes(p.id),guest=!!p.guest35,chosenNom=selectable&&nom49===p.id,can=selectable&&eligible49(p.id)
+   let status=guest?'นักแสดงรับเชิญ · ส่งเข้าห้องดำไม่ได้':safe?'🛡 SAFE ZONE · ส่งเข้าห้องดำไม่ได้':i===f.rank[0]?'ทีมชนะ · รอดจากห้องดำ':f.nom?.[i]===p.id?'ส่งเข้าห้องดำแล้ว':'ไม่มี Safe Zone'
+   return `<article class="card49" data-safe="${safe}" data-selected="${chosenNom}" style="--team45:${COLORS[t.colorIndex??i]}"><div class="profile45"><img src="${portrait(p)}" alt="${esc(p.n)}"><div><strong>${esc(p.n)} · ${esc(p.rank)}</strong><small>${name(i)}</small><br><span class="status49 ${safe?'safe49':''}">${status}</span></div></div>${file45(p,i,s.history||s.history54)}<div class="file45"><div class="past45"><span>03 · MY LIPS<br><small>เทคที่ส่ง ${f.picks[i]+1} · ทีมอันดับ ${f.rank.indexOf(i)+1}</small></span><b>${played.includes(j)?rec.points[j]+' คะแนน':'ไม่ได้ลงเทคที่ส่ง'}</b></div></div>${can?btn(chosenNom?'✓ เลือก '+esc(p.n)+' แล้ว':'เลือก '+esc(p.n),'pickNom49('+p.id+')',chosenNom?'gold':''):' '}</article>`
+ }).join('')+'</div>'
+}
+function nominations49(){
+ let losing=f.rank[0]!==me,active=losing&&f.nom[me]==null
+ let p=cast().find(x=>x.id===nom49),ok=eligible49(nom49)
+ let h='<div id="nom49"><h2>'+(active?'เลือกตัวแทนเข้าห้องดำ 1 คน':losing?'ส่งตัวแทนแล้ว · รอทีมอื่น':'ทีมชนะ · รอทีมอื่นส่งตัวแทน')+'</h2>'
+ if(active){
+   h+='<p>ดูทักษะและผลงาน เลือกตัวแทนและบทพูดให้เด็กก่อนส่งเข้าห้องดำ · หมดเวลาระบบเลือกผู้ทำคะแนนต่ำสุดนอก Safe Zone</p><h3>บทพูดของเด็กต่อเมนเทอร์ผู้ชนะ</h3><div class="script49">'+groups49.map(([group,ids])=>'<section><h4>'+group+'</h4>'+ids.map(i=>'<button type="button" class="line49" aria-pressed="'+(line49===i)+'" onclick="TVC.pickLine49('+i+')" '+(busy49?'disabled':'')+'>'+esc(lines38[i])+'</button>').join('')+'</section>').join('')+'</div>'
+ }
+ h+='<h3>สมาชิกทีม '+name(me)+'</h3>'+roster49(me,active)
+ h+=s.teams.map((t,i)=>i===me?'':'<details><summary>ดูทักษะสมาชิกทีม '+name(i)+'</summary>'+roster49(i,false)+'</details>').join('')
+ if(active)h+='<div class="confirm49"><b>'+(ok?'ตัวแทน: '+esc(p.n):'ยังไม่ได้เลือกตัวแทน')+'</b><q class="quote49">'+esc(lines38[line49])+'</q><button class="gold" onclick="TVC.nominate35()" '+(!ok||busy49?'disabled':'')+'>'+(busy49?'กำลังส่ง…':ok?'ยืนยันส่ง '+esc(p.n)+' เข้าห้องดำ':'เลือกตัวแทนก่อนยืนยัน')+'</button></div>'
+ return h+'</div>'
+}
+function nominations(){return nominations49()}
+'''+film[b:]
+    film=film.replace("key=k;preview35=0;","key=k;line49=0;nom49=null;busy49=false;preview35=0;")
+    film=film.replace('return {review45,','return {pickLine49,pickNom49,review45,')
+    return before+mark+film
 
 def patch48(html):
     before,mark,film=html.partition('const TVC=(()=>{')

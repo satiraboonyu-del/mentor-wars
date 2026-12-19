@@ -1,5 +1,5 @@
 import random
-D={'reveal39':5,'walk':4,'appeal1':4,'appeal2':4,'message':12,'reply':4,'casting':75,'nominate':35,'intro':0,'guests':5,'hello':5,'double':5,'shield':5,'script':0,'throne':5,'door':5,'practice':120,'take':48,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':0}
+D={'reveal39':5,'walk':4,'appeal1':4,'appeal2':4,'message':12,'reply':4,'casting':75,'nominate':35,'intro':0,'guests':5,'hello':5,'double':5,'shield':5,'script':0,'throne':5,'door':5,'practice':120,'take':48,'board':10,'choose':22,'third':6,'winner':8,'save':20,'judge':45,'final':20}
 def start(s,n):
     s['stage']='tvc'
     s['film']=dict(round=1,records=[[],[],[]],used=[0]*3,picks=[None]*3,judges=random.sample([i for i in range(8) if all(t['avatarIndex']!=i for t in s['teams'])],2))
@@ -73,7 +73,7 @@ def action(s,i,b,n):
         check(i not in f['ready'] and valid(s['teams'][i],v));f['plans'][i]=v;f['ready'].append(i)
     elif k=='nominate' and a=='nom35':
         if isinstance(v,list):
-            check(len(v)==2 and type(v[1])==int and v[1] in range(3));v,line=v
+            check(len(v)==2 and type(v[1])==int and v[1] in range(12));v,line=v
         else:line=0
         nominate(s,i,v);f.setdefault('lines38',[0]*3)[i]=line;f['ready'].append(i)
     elif k=='take' and a=='film':
