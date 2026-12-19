@@ -2,7 +2,7 @@
 import json, sqlite3, threading, time, random, secrets, string, os, math, copy
 import runway as rw
 import tvc
-import zero
+import zero,battle
 import functools,base64,gzip
 import recovery_lobby as recovery
 from pathlib import Path
@@ -144,6 +144,8 @@ def eliminate(s,id):
     for x in t['members']:
         x['fire']=min(20,5*2**max(0,3-len(t['members'])));apply41(x)
     phase(b,'spell',20)
+def score60(s,i,p):
+    return sum(x.get('score',0) for r in s['results'] if r['teamIndex']==i for x in r.get('shots',[]) if x.get('talent')==p['n'] or x.get('id')==p['id'])
 def tick(s):
     n=now();st=s['stage']
     if st=='fill' and fill_turn(s) is None and all(len(t['members'])==4 for t in s['teams']):
@@ -157,17 +159,17 @@ def tick(s):
         if k=='prep' and n>=b['deadline']:
             for i in b['losers']:
                 if not any(x['ti']==i for x in b['nominees']):
-                    p=min(eligible(s,i),key=lambda p:(average(s,i,p),p['id']));b['nominees'].append(dict(ti=i,id=p['id'],brief=0))
+                    p=min(eligible(s,i),key=lambda p:(score60(s,i,p),random.random()));b['nominees'].append(dict(ti=i,id=p['id'],brief=0))
             phase(b,'throne',5);return True
         if k=='throne' and n>=b['deadline']:phase(b,'pleas',60);return True
         if k=='pleas' and n>=b['deadline']:phase(b,'judge',60);return True
         if k=='judge' and n>=b['deadline']:
-            x=min(b['nominees'],key=lambda x:(average(s,x['ti'],next(p for p in s['teams'][x['ti']]['members'] if p['id']==x['id'])),x['id']));eliminate(s,x['id']);return True
+            x=min(b['nominees'],key=lambda x:(score60(s,x['ti'],next(p for p in s['teams'][x['ti']]['members'] if p['id']==x['id'])),random.random()));eliminate(s,x['id']);return True
         if k=='spell' and (n>=b['deadline'] or s['teams'][b['winner']].get('ai') and n>=b['deadline']-17000):spell41(s,'grace');return True
         if k=='door' and n>=b['deadline']:phase(b,'survivor',20);return True
         if k=='survivor' and n>=b['deadline']:
             s['blackArchive'].append(b);s['black']=None
-            if s['campaign']==4:s['stage']='done'
+            if s['campaign']==4:s['campaign']=5;training(s)
             else:s['campaign']+=1;training(s)
             return True
     return False
@@ -176,6 +178,7 @@ def action(s,i,b):
     if st=='done' and a=='continue3':
         require(s['campaign']==2 and s.get('runwayV6') and i==0)
         s['campaign']=3;training(s);return
+    if st=='battle':battle.action(s,i,b,now(),require);return
     if st=='zero':zero.action(s,i,b,now());return
     if st=='tvc':tvc.action(s,i,b,now());return
     if st=='runway':rw.action(s,i,b,now());return
@@ -188,7 +191,12 @@ def action(s,i,b):
     elif a=='start':
         require(st=='lobby' and i==0 and len(s['teams'])==human_limit(s),'จำนวนเมเทอร์จริงยังไม่ครบ');
         if human_limit(s)==2:add_bot(s)
-        if s.get('lab55'):
+        if s.get('lab60'):
+            for j,t in enumerate(s['teams']):
+                t['members']=copy.deepcopy(s['pool'][j*4:j*4+4])
+                t['members'][0]['ego']=65
+            battle.start(s,now())
+        elif s.get('lab55'):
             s['campaign']=4
             for j,t in enumerate(s['teams']):t['members']=copy.deepcopy(s['pool'][j*4:j*4+4])
             zero.start(s,now())
@@ -239,7 +247,8 @@ def action(s,i,b):
     elif a=='traindone':
         require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True;t.pop('trainEnd23',None)
         if all(t['trainingDone'] for t in s['teams']):
-            if s['campaign']==4:zero.start(s,now())
+            if s['campaign']==5:battle.start(s,now())
+            elif s['campaign']==4:zero.start(s,now())
             elif s['campaign']==3:tvc.start(s,now())
             elif s['campaign']==2:s['runwayV6']=True;rw.start(s,now())
             else:
@@ -339,6 +348,7 @@ def bot_plan(s,i):
     return (list(k),cmd,delay) if k else None
 
 def drive(s):
+    if s['stage']=='battle':return battle.drive(s,now(),apply41)
     if s['stage']=='campaign' and s['campaign']==2 and not any(s['shots']) and all(3<=len(t['members'])<=5 for t in s['teams']):
         s['runwayV6']=True;rw.start(s,now());return True
     if s['stage']=='zero':
@@ -457,6 +467,7 @@ def view(s,i):
             for j,row in enumerate(f['records']):
                 if i!=j and len(row)==f['round']:row[-1]={}
         if f['phase']=='choose':f['picks']=[p if i==j else None for j,p in enumerate(f['picks'])]
+    if s['stage']=='battle':battle.redact(v,i)
     zero.redact(v,s,i)
     rw.redact(v,s,i)
     recovery.redact(v,s,now())
@@ -477,7 +488,7 @@ def dispatch(path,method,body=None,token=''):
             while True:
                 code=''.join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(6))
                 if not DB.execute('select 1 from rooms where code=?',(code,)).fetchone():break
-            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=True,lab42=b.get('lab42') is True,lab55=b.get('lab55') is True,mode=mode,lab33=b.get('lab33') is True,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
+            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=True,lab42=b.get('lab42') is True,lab60=b.get('lab60') is True,lab55=b.get('lab55') is True,mode=mode,lab33=b.get('lab33') is True,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
@@ -494,8 +505,8 @@ def dispatch(path,method,body=None,token=''):
 @functools.lru_cache(maxsize=1)
 def live_index():
     original=(ROOT/'index.html').read_text(encoding='utf-8')
-    parts=sorted(ROOT.glob('live55-*.txt'))
-    if not parts:raise RuntimeError('V55 assets missing')
+    parts=sorted(ROOT.glob('live60-*.txt'))
+    if not parts:raise RuntimeError('V60 assets missing')
     instructions=json.loads(gzip.decompress(base64.b64decode(''.join(p.read_text() for p in parts))))
     html=''.join(original[x[0]:x[0]+x[1]] if isinstance(x,list) else x for x in instructions)
     return html.replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)

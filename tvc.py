@@ -86,11 +86,15 @@ def action(s,i,b,n):
     elif k=='message' and a=='message38' and i==f['rank'][0]:message(s,v,n)
     elif k=='judge' and a=='cutFilm' and i==f['rank'][0]:finish(s,v,n)
     else:check(False)
+def lowest60(s):
+    f=s['film']
+    scores={m['id']:f['records'][i][f['picks'][i]]['points'][j] for i,t in enumerate(s['teams']) for j,m in enumerate(t['members'])}
+    return [min(f['eligible'],key=lambda mid:(scores[mid],random.random()))]
 def drive(s,n):
     f=s['film'];k=f['phase'];a=f['records'];r=f['round'];p=f['picks'];teams=s['teams']
     if k=='message' and (n>=f['end'] or teams[f['rank'][0]].get('ai') and n>=f['start']+3000):message(s,'support',n);return True
     if k=='final' or (k in ('intro','script') and len(f['ready'])<3):return False
-    if k=='judge' and teams[f['rank'][0]].get('ai') and n>=f['start']+6000:finish(s,f['eligible'][:1],n);return True
+    if k=='judge' and teams[f['rank'][0]].get('ai') and n>=f['start']+6000:finish(s,lowest60(s),n);return True
     if n<f['end'] and not (k in ('intro','script','practice','board','save','casting','nominate') and len(f['ready'])==3 or k=='take' and all(t.get('ai') or len(a[i])==r for i,t in enumerate(teams)) or k=='choose' and all(t.get('ai') or p[i]!=None for i,t in enumerate(teams))):return False
     if k=='take':
         for i,t in enumerate(teams):
@@ -118,7 +122,7 @@ def drive(s,n):
                 t=teams[i];pts=a[i][p[i]]['points']
                 nominate(s,i,min((x for x in t['members'] if not x.get('guest35') and x['id']!=f['safe'][i]),key=lambda x:pts[t['members'].index(x)])['id'])
         f['eligible']=[f['nom'][i] for i in f['rank'][1:]];dest='walk'
-    elif k=='judge':finish(s,f['eligible'][:2],n);return True
+    elif k=='judge':finish(s,lowest60(s),n);return True
     else:dest=dict(intro='guests',guests='hello',hello='double',double='shield',shield='script',script='casting',casting='practice',door='reveal39',reveal39='final',walk='throne',throne='appeal1',appeal1='appeal2',appeal2='judge',reply='door',practice='take',third='winner',winner='save',save='nominate')[k]
     phase(s,dest,n)
     if dest=='nominate':
