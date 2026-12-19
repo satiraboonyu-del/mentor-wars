@@ -22,12 +22,12 @@ class TV(r.Tests):
         for i in range(3):submit('plan35',[[0,1],[1,2],[2,3]],i)
         go()
         for j in range(3):
-            s=self.advance(48000)
+            s=self.advance(57000)
             for i in range(3):
                 taps=123
                 pts=[36-i,30]
                 for k in range(2):pts[k]+=61+int(k==(j+1)%2)
-                submit('film',dict(points=[0]*j+pts+[0]*(2-j),help=0,ms=45000,taps=taps),i)
+                submit('film',dict(points=[0]*j+pts+[0]*(2-j),help=0,ms=54000,taps=taps),i)
             self.assertEqual(self.get()['film']['records'][0][-1]['total'],189)
             self.assertEqual(self.get()['film']['phase'],'board')
             go()

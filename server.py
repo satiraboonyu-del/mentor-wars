@@ -474,7 +474,57 @@ def patch43(html):
     html=html.replace("block('04','Campaign 3','Academy　→　ห้องดำ'","block('04','Campaign 3','Academy → Private Class → MY LIPS → ห้องดำ'")
     html=html.replace("row('private',3,2,'Private Class','ฝึกเฉพาะตัว · 20 TP')","row('private',3,2,'Private Class','ฝึกก่อน MY LIPS · 40 s · 20 TP')")
     html=html.replace('.trialRow i{font:', '.blocks12 section:last-child .trialRow:nth-of-type(2){background:#392943;border-color:#e8b575;color:#ffe1ac}.trialRow i{font:',1)
-    return patch45(patch44(html.replace('LIVE 41','LIVE 45')))
+    return patch46(patch45(patch44(html.replace('LIVE 41','LIVE 46'))))
+
+def patch46(html):
+    before,mark,film=html.partition('const TVC=(()=>{')
+    if 'function deadline46(' in film:return html
+    before=before.replace('</style>',"""
+    #film32 .fly41,#film32 #gain41,#film32 .gain46,#film32 .pop35.gain46{color:#78ffb0!important;text-shadow:0 2px 5px #06351d}
+    #film32 .gain46{animation:gain46 .36s ease-out}
+    @keyframes gain46{from{transform:scale(1.16)}to{transform:scale(1)}}
+    #film32 .late46{display:inline-block;color:#fff;background:#9d1e34;border:1px solid #ff8793;border-radius:10px;padding:6px 12px;font-weight:700}
+    #film32 #auto46:empty{display:none}
+    #film32 #auto46{margin:6px auto;font-variant-numeric:tabular-nums}
+    </style>""",1)
+    for old,new in [
+        ('times=[6,5,5,5,6,5,4,9]','times=[9,7,7,7,6,5,4,9]'),
+        ('practice:120,take:54','practice:120,take:57'),
+        ('45 s','54 s'),('45000','54000'),('51000','54000'),('?9:51','?9:54'),
+        ('กด CUT ที่ 42–48 s นอกช่วงเสีย 5 แต้มต่อวินาทีที่เกิน','ระบบตัดเทคเองที่ 54 s • ป้ายแดงเตือนเมื่อช้า'),
+        ("if(job.expired)$('bubbles32').innerHTML=btn('CUT ■','stop()','gold');else if(job.word===3)", "if(job.word===3)"),
+        ("+btn('CUT ■','stop()','gold')",""),
+        ("(x.single?'กด CUT เพื่อจบซ้อม':'กด CUT ช่วง 42–48 s')","'ระบบตัดเทคอัตโนมัติ'"),
+        ('<div id="bubbles32">','<div id="auto46" role="status"></div><div id="bubbles32">'),
+        ("let counter=$('score35');if(counter){","let counter=$('score35');if(counter){counter.style.color=n>0?'#78ffb0':n<0?'#ff727e':'';"),
+        ("$('gain41').textContent='+'+x.taps","$('gain41').textContent='+'+x.taps;$('score35').style.color='#78ffb0'"),
+        ("'<h3>'+x.note+'</h3>'","'<h3 class=\"'+(pt>0?'gain46':'')+'\">'+x.note+'</h3>'"),
+        ("'<h2>'+x.note+'</h2>'","'<h2 class=\"'+(pt>0?'gain46':'')+'\">'+x.note+'</h2>'"),
+        ("$('note32').textContent='✓ ถูกต้อง","$('note32').style.color='#78ffb0';$('note32').textContent='✓ ถูกต้อง"),
+        ("$('note32').textContent='ผิดคิว","$('note32').style.color='#ff8793';$('note32').textContent='ผิดคิว"),
+        ("$('value41').textContent=(ratio", """$('value41').classList.toggle('late46',ratio>=1)
+ if(ratio>=1){$('value41').textContent='⚠ ช้ากว่าคิว · −2 แต้ม';return}
+ $('value41').textContent=(ratio"""),
+        ("let total=Math.max(0,x.points.reduce((a,b)=>a+b,0)-Math.ceil(Math.max(0,Math.abs(ms-54000)-3000)/1000)*5)","let total=x.points.reduce((a,b)=>a+b,0)"),
+        ("หักเวลา ${r.points.reduce((a,b)=>a+b,0)-r.total}","ตัดเทคอัตโนมัติ"),
+        ("if(!x?.origin||now()-x.start>=(x.single?9000:54000))return","if(!x?.origin||deadline46(x))return"),
+        ("if(!x||x.j!==7||now()<x.start||x.word>=3)return","if(!x||x.j!==7||now()<x.start||x.word>=3||deadline46(x))return"),
+        ("if(!x||x.hold||now()<x.start||x.j>=7)return","if(!x||x.hold||now()<x.start||x.j>=7||deadline46(x))return"),
+        ('function burstScore44(x){',"""function deadline46(x){return now()-x.start>=(x.single&&x.j===7?9000:54000)}
+function burstScore44(x){""")
+    ]:film=film.replace(old,new)
+    start=film.index(' if(x.origin&&!x.single)')
+    end=film.index("$('pos32').style.left",start)
+    film=film[:start]+""" let remaining=(x.single&&x.j===7?9:54)-d,notice=$('auto46')
+ if(notice && (x.origin||remaining<=3)){
+   let late=!x.origin&&remaining<=3
+   notice.classList.toggle('late46',late)
+   notice.textContent=(late?'⚠ ยังไม่ครบคิว • ':'')+'ตัดเทคอัตโนมัติใน '+Math.max(0,remaining).toFixed(1)+' s'
+ }
+ """+film[end:]
+    start=film.index(' if(x.j===7&&x.word<3&&d>=48')
+    film=film[:start]+film[film.index(chr(10),start):]
+    return before+mark+film
 
 def patch45(html):
     if 'function file45(' in html:return html
