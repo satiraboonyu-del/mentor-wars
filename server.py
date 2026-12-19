@@ -174,6 +174,11 @@ def tick(s):
             else:s['campaign']+=1;training(s)
             return True
     return False
+def release63(s):
+    if s.get('shootAt63') or 'confirmed63' not in s:return
+    if all(t.get('ai') or j in s['confirmed63'] or len(s['shots'][j])>=s['round'] for j,t in enumerate(s['teams'])):
+        s['shootAt63']=now()+3000
+
 def action(s,i,b):
     a=b.get('action');t=s['teams'][i];st=s['stage'];arg=b.get('value');
     if st=='done' and a=='continue3':
@@ -184,11 +189,21 @@ def action(s,i,b):
     if st=='tvc':tvc.action(s,i,b,now());return
     if st=='runway':rw.action(s,i,b,now());return
     if a in recovery.ACTIONS:
-        recovery.action(s,i,b,now(),require);return
+        recovery.action(s,i,b,now(),require)
+        if a=='recoverystart':s.update(confirmed63=[],shootAt63=0,campaignStart63=0,sync63=True)
+        return
     require(not recovery.paused(s),'ห้องกำลังกู้คืน กรุณาเปิด /recover')
     if a=='campaignready':
         require(st=='campaign' and 'campaignReady' in s and b.get('epoch',0)==s.get('campaignEpoch',0),'แคมเปญเปลี่ยนแล้ว')
-        if i not in s['campaignReady']:s['campaignReady'].append(i)
+        if i not in s['campaignReady']:
+            s['campaignReady'].append(i)
+            if len(s['campaignReady'])==3:s['campaignStart63']=now()+3000
+    elif a=='photoready63':
+        require(st=='campaign' and s['campaign']==1 and b.get('epoch')==s.get('campaignEpoch',0) and b.get('round')==s['round'],'รอบถ่ายเปลี่ยนแล้ว')
+        require(len(s.get('campaignReady',[0,1,2]))==3 and now()>=s.get('campaignStart63',0) and len(s['shots'][i])<s['round'],'รอเริ่มถ่าย')
+        confirmed=s.setdefault('confirmed63',[])
+        if i not in confirmed:confirmed.append(i)
+        release63(s)
     elif a=='start':
         require(st=='lobby' and i==0 and len(s['teams'])==human_limit(s),'จำนวนเมเทอร์จริงยังไม่ครบ');
         if human_limit(s)==2:add_bot(s)
@@ -254,14 +269,21 @@ def action(s,i,b):
             elif s['campaign']==2:s['runwayV6']=True;rw.start(s,now())
             else:
                 s['stage']='campaign'
-                if s.get('campaignSync') and s['campaign']==1:s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
+                if s.get('campaignSync') and s['campaign']==1:
+                    s.update(confirmed63=[],shootAt63=0,campaignStart63=0,sync63=True)
+                    s['campaignReady']=[j for j,t in enumerate(s['teams']) if t.get('ai')]
     elif a=='shot':
         require(b.get('epoch',0)==s.get('campaignEpoch',0),'แคมเปญถูกเริ่มใหม่ กรุณารีเฟรช')
         require('campaignReady' not in s or len(s['campaignReady'])==3,'รอทุกทีมพร้อม')
+        if s.get('sync63') and s['campaign']==1:
+            require(s.get('shootAt63') and now()>=s['shootAt63'],'รอทุกทีมเริ่มถ่าย')
         require(st=='campaign' and b.get('campaign')==s['campaign'] and b.get('round')==s['round'] and len(s['shots'][i])==s['round']-1,'ส่งรอบนี้แล้วหรือไม่ตรงรอบ');r=arg;require(isinstance(r,dict) and any(p['n']==r.get('talent') for p in t['members']));require(type(r.get('success')) is bool);score=r.get('score');require(type(score) in (int,float) and math.isfinite(score) and 0<=score<= (600 if s['round']==5 else 300),'คะแนนผิดช่วง');pose=str(r.get('pose',''))[:40];s['shots'][i].append(dict(talent=r['talent'],pose=pose,success=r['success'],score=round(score,1),round=s['round']))
         if all(len(sh)==s['round'] for sh in s['shots']):
             if s['round']==5:results(s)
-            else:s['round']+=1
+            else:
+                s['round']+=1
+                if s['campaign']==1:s.update(confirmed63=[],shootAt63=0)
+        elif s['campaign']==1:release63(s)
     elif a=='nominate':
         z=s['black'];require(st=='blackroom' and z['phase']=='prep' and i in z['losers'] and not any(x['ti']==i for x in z['nominees']));require(any(p['id']==arg for p in eligible(s,i)),'สมาชิก Safe Zone ห้ามส่งเข้าห้องดำ');z['nominees'].append(dict(ti=i,id=arg,brief=integer(b.get('brief'),0,11 if s['campaign']==4 else 9)))
         if len(z['nominees'])==2:phase(z,'throne',5)
@@ -336,7 +358,7 @@ def bot_plan(s,i):
         elif t['tp']>=2 and any(p['s'][j]<100 for p in t['members'] for j in (2,4,5)):
             p,j=min(((p,j) for p in t['members'] for j in (2,4,5) if p['s'][j]<100),key=lambda x:x[0]['s'][x[1]]);cmd=dict(action='private',value=p['id'],skill=j);delay=350
         else:cmd=dict(action='traindone')
-    elif st=='campaign' and ('campaignReady' not in s or len(s['campaignReady'])==3) and len(s['shots'][i])<s['round']:k=('shot',s['campaign'],s['round']);cmd=dict(action='botshot');delay=10000
+    elif st=='campaign' and (not s.get('sync63') or s['campaign']!=1 or (s.get('shootAt63') and now()>=s['shootAt63'])) and ('campaignReady' not in s or len(s['campaignReady'])==3) and len(s['shots'][i])<s['round']:k=('shot',s['campaign'],s['round']);cmd=dict(action='botshot');delay=10000
     elif st=='blackroom':
         phase_=z['phase'];k=('black',s['campaign'],phase_);delay=3500
         if phase_=='prep' and i in z['losers'] and not any(n['ti']==i for n in z['nominees']):
@@ -516,7 +538,7 @@ def live_index():
     if not parts:raise RuntimeError('V60 assets missing')
     instructions=json.loads(gzip.decompress(base64.b64decode(''.join(p.read_text() for p in parts))))
     html=''.join(original[x[0]:x[0]+x[1]] if isinstance(x,list) else x for x in instructions)
-    return patch61(html).replace("TRIAL 61","LIVE 62").replace("else if(s.stage==='campaign')msg=s.shotCounts[i]>=s.round?'ส่งแล้ว':'กำลังถ่าย';","else if(s.stage==='campaign')msg=(i===s.me?'คุณ · ':'')+(s.campaignReady?.length<3?(s.campaignReady.includes(i)?'✓ พร้อม':'รอพร้อม'):s.shotCounts[i]>=s.round?'✓ ส่งภาพแล้ว':'ภาพ '+s.round+'/5');").replace("if(off)msg='หลุด • รอเชื่อมต่อ'","if(off)msg='รอเชื่อมต่อ'").replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
+    return patch61(html).replace("TRIAL 61","LIVE 63").replace("else if(s.stage==='campaign')msg=s.shotCounts[i]>=s.round?'ส่งแล้ว':'กำลังถ่าย';","else if(s.stage==='campaign')msg=(i===s.me?'คุณ · ':'')+(s.campaignReady?.length<3?(s.campaignReady.includes(i)?'✓ พร้อม':'รอพร้อม'):s.shotCounts[i]>=s.round?'✓ ส่งภาพแล้ว':s.shootAt63&&s.serverTime>=s.shootAt63?'กำลังถ่าย':s.teams[i].ai||s.confirmed63?.includes(i)?'✓ พร้อมถ่าย':'กำลังเลือก');").replace("if(off)msg='หลุด • รอเชื่อมต่อ'","if(off)msg='รอเชื่อมต่อ'").replace('</script></html>','</script><script src="/multiplayer.js?v=63"></script></html>',1)
 
 def patch43(html):
     # The previous opening panel remains in the DOM while the game iframe is active.

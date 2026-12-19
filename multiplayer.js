@@ -135,6 +135,41 @@ function mpPhotoClear(p){if(MP.pendingPhoto===p||MP.pendingPhoto?.key===p.key&&M
 function mpPhotoCommit(s,p){if(s.shotCounts[s.me]>=p.round){if(p.state&&p.round===s.shotCounts[s.me])mpPhotoStorage(p.key,'check',p.state);mpPhotoClear(p);return true}return false}
 async function mpPhotoFlush(){let s=MP.state;if(!MP.active||s?.stage!=='campaign'||['waiting','countdown'].includes(s.recovery?.phase))return;let p=mpPhotoPending(s);if(!p)return;if(mpPhotoCommit(s,p))return;if(p.round!==s.round||p.round!==s.shotCounts[s.me]+1||MP.busy||MP.photoSending||Date.now()<(MP.photoRetryAt||0))return;let gen=MP.generation;MP.photoSending=true;MP.photoRetryAt=Date.now()+2000;try{await mpAction('shot',p.shot,{round:p.round,campaign:s.campaign,epoch:s.campaignEpoch||0});if(MP.active&&MP.generation===gen&&MP.state?.stage==='campaign'&&mpPhotoKey(MP.state)===p.key){if(!mpPhotoCommit(MP.state,p))frame.contentWindow.postMessage({type:'MW_MP_RETRY'},'*')}}finally{MP.photoSending=false}}
 function mpPhotoSend(link){let s=MP.state;if(!MP.active||!link||link!==MP.photoLink||s?.stage!=='campaign'||mpPhotoKey(s)!==link.key||link.acked||!link.loaded)return;let now=Date.now();if(now-link.lastSend<700)return;link.lastSend=now;frame.contentWindow.postMessage({...link.init,serverRound:s.round,ownShots:s.shots[s.me]},'*')}
+function installSync63(epoch,nonce){
+ let waiting=0,openRound=0,timer=null,last=-Infinity
+ function request(){
+   if(performance.now()-last<900)return
+   last=performance.now()
+   parent.postMessage({type:'MW_MP_PHOTO_READY',round:waiting,epoch,nonce},'*')
+ }
+ window.waitPhoto63=function(){
+   if(openRound===S.round)return false
+   clearSelectionClock()
+   if(!waiting){
+     waiting=S.round;last=-Infinity
+     popup('<h2>พร้อมถ่ายภาพ '+waiting+' / 5</h2><p id="roster63"></p><h1 class="gold" id="count63">รอทุกทีมยืนยัน</h1>')
+     request()
+   }
+   return true
+ }
+ function count(at,offset,id,done){
+   if(timer!==null)return
+   const tick=()=>{
+     let n=Math.ceil((at-Date.now()-offset)/1000)
+     if(n>0){if($(id))$(id).textContent='เริ่มพร้อมกันใน '+n;return}
+     clearInterval(timer);timer=null;done()
+   }
+   timer=setInterval(tick,40);tick()
+ }
+ window.begin63=d=>count(d.startAt63||0,d.offset63||0,'mpReadyText',()=>{mpWaitingStart=false;choose()})
+ window.addEventListener('message',e=>{
+   let d=e.data
+   if(e.source!==parent||!waiting||d?.type!=='MW_MP_RELEASE'||d.epoch!==epoch||d.round!==waiting||d.nonce63!==nonce)return
+   if($('roster63'))$('roster63').textContent=d.names63.join('　')
+   if(!d.confirmed63){request();return}
+   if(d.shootAt63)count(d.shootAt63,d.offset63,'count63',()=>{openRound=waiting;waiting=0;startRound()})
+ })
+}
 function mpCampaign(){let s=MP.state;if(!MP.active||s?.stage!=='campaign')return;let epoch=s.campaignEpoch||0,key=mpPhotoKey(s);if(MP.frameKey===key&&MP.photoLink)return;
 let pending=mpPhotoPending(s);if(pending&&!mpPhotoCommit(s,pending)&&pending.round===s.round&&pending.round===s.shotCounts[s.me]+1){app.hidden=false;frame.hidden=true;app.innerHTML='<section class="panel"><h2>กำลังกู้คะแนนภาพล่าสุด</h2><p>รอเซิร์ฟเวอร์ยืนยันก่อนกลับเข้าแคมเปญ</p></section>';mpPhotoFlush();return}
 let t=G.teams[0],teams=[{...t,members:t.members.map(p=>({...p,after:portrait(p)}))}],checkpoint=mpPhotoStorage(key,'check');try{if(!checkpoint&&!epoch)checkpoint=JSON.parse(localStorage.getItem('mw22-check-'+s.code+'-'+s.campaign)||localStorage.getItem('mw59-check-'+key)||localStorage.getItem('mw59-check-'+s.code+'-'+s.campaign)||'null');if(checkpoint&&(checkpoint.round!==s.shotCounts[s.me]||checkpoint.teams?.length!==1||checkpoint.teams[0].name!==t.name||checkpoint.teams[0].results?.length!==checkpoint.round))checkpoint=null}catch{checkpoint=null}
@@ -147,24 +182,29 @@ html=html.replace('function campaignCutscene(idx=0){',`function campaignCutscene
  let art='';try{art=cutSceneVisual(i)}catch(e){art='<h2>'+safe(CFG.campaign_th)+'</h2>'}
  app.innerHTML='<section class="panel cutPanel"><div class="tag">วิธีเล่น　'+(idx+1)+' / 8</div><h2>'+safe(CFG['tut'+i+'_title'])+'</h2><p>'+safe(CFG['tut'+i+'_desc'])+'</p><div class="cutVisual">'+art+'</div><div class="row"><button id="skip41">ข้ามและพร้อมเล่น</button><button class="gold" id="next41">'+(done?'พร้อมเล่น':'ถัดไป ›')+'</button></div></section>';
  let closed=false;function advance(skip){if(closed)return;closed=true;clearPre();clearFX();stopMusic();if(done||skip)mpFirstReady();else campaignCutscene(idx+1)}
- $('skip41').onclick=()=>advance(true);$('next41').onclick=()=>advance(false);preTimer=setTimeout(()=>advance(false),9000);try{animateTutorial(i)}catch(e){}return
+ $('skip41').onclick=()=>advance(true);$('next41').onclick=()=>advance(false);if(!done)preTimer=setTimeout(()=>advance(false),9000);try{animateTutorial(i)}catch(e){}return
  }
 `)
 const nonce=key+'-'+Date.now()+'-'+Math.random().toString(36).slice(2);let init={type:'MW_START_CAMPAIGN',nonce,teams,checkpoint,campaignNo:s.campaign,multiplayer:true,serverRound:s.round,ownShots:s.shots[s.me],resumeReady:s.campaignReady?.includes(s.me),recoveredStart:s.recovery?.phase==='started'&&s.recovery.epoch===epoch};
 // The original listener is wrapped, so duplicate initialization never resets a live round.
 replace("window.addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='MW_START_CAMPAIGN'){", "let mpInitNonce22=null;window.addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='MW_START_CAMPAIGN'){if(mpInitNonce22){if(mpInitNonce22===e.data.nonce)parent.postMessage({type:'MW_MP_INIT_ACK',epoch:"+epoch+",nonce:mpInitNonce22},'*');return}try{");
 replace("S.round=e.data.ownShots.length;mpWaitRound();}}});", "S.round=e.data.ownShots.length;mpWaitRound();}else if(e.data.resumeReady||e.data.recoveredStart){clearPre();clearFX();mpFirstReady();}mpInitNonce22=e.data.nonce;parent.postMessage({type:'MW_MP_INIT_ACK',epoch:"+epoch+",nonce:mpInitNonce22},'*')}catch(err){parent.postMessage({type:'MW_MP_INIT_ERROR',epoch:"+epoch+",nonce:e.data.nonce,message:String(err.message||err)},'*')}}});");
-html=html.replace('คู่แข่ง AI จำลอง • เมื่อครบทุกทีมเริ่มทันที','ดูสถานะทุกทีมด้านบน • เมื่อเลือกแล้วจะเริ่มถ่ายภาพของคุณ')
+html=html.replace('คู่แข่ง AI จำลอง • เมื่อครบทุกทีมเริ่มทันที','ดูสถานะทุกทีมด้านบน • ยืนยันแล้วรอทุกทีม • นับ 3–2–1 ก่อนถ่ายพร้อมกัน')
 html=html.replace('ทีมจากการประมูลพร้อมลงสนาม • ถ่ายเดี่ยว 5 ภาพ','ทุกทีมแข่งในห้องเดียวกัน • ถ่าย 5 ภาพ รอครบทุกทีมก่อนขึ้นภาพถัดไป')
 html=html.replace('เข้าสู่แคมเปญ ›</button>', 'ดูวิธีเล่น ›</button><button class="wide gold" id="direct62">พร้อมเล่น · ข้ามวิธีเล่น</button>')
 html=html.replace("$('linkedStart').onclick=", "if($('direct62'))$('direct62').onclick=()=>{unlockAudio();mpFirstReady()};$('linkedStart').onclick=")
 if(Array.isArray(s.campaignReady))replace('const go=()=>{clearPre(); clearFX(); choose();};','const go=()=>{clearPre(); clearFX(); mpFirstReady();};');
 replace("type:'MW_MP_SHOT',round:S.round","type:'MW_MP_SHOT',epoch:"+epoch+",round:S.round");
-replace('intro();\n</script>',`let mpWaitingStart=false;function mpFirstReady(){if(mpWaitingStart)return;mpWaitingStart=true;clearPre();clearFX();modal.innerHTML='';app.innerHTML='<section class="panel hero"><h2>พร้อมเริ่ม Campaign 1</h2><p id="mpReadyText">กำลังรอเมเทอร์ทุกทีม</p></section>';parent.postMessage({type:'MW_MP_READY',epoch:${epoch}},'*')}window.addEventListener('message',e=>{if(e.source!==parent||!mpWaitingStart||e.data?.type!=='MW_MP_RELEASE'||e.data.epoch!==${epoch})return;if(e.data.ready){mpWaitingStart=false;choose()}else{if($('mpReadyText'))$('mpReadyText').textContent='พร้อม '+e.data.readyCount+'/3 ทีม · '+(e.data.roster62||[]).join('　');if(!e.data.ownReady)parent.postMessage({type:'MW_MP_READY',epoch:${epoch}},'*')}});intro();\nparent.postMessage({type:'MW_MP_BOOT',epoch:${epoch},nonce:${JSON.stringify(nonce)}},'*');\n</script>`);
+replace('intro();\n</script>',`let mpWaitingStart=false;function mpFirstReady(){if(mpWaitingStart)return;mpWaitingStart=true;clearPre();clearFX();modal.innerHTML='';app.innerHTML='<section class="panel hero"><h2>พร้อมเริ่ม Campaign 1</h2><p id="mpReadyText">กำลังรอเมเทอร์ทุกทีม</p></section>';parent.postMessage({type:'MW_MP_READY',epoch:${epoch}},'*')}window.addEventListener('message',e=>{if(e.source!==parent||!mpWaitingStart||e.data?.type!=='MW_MP_RELEASE'||e.data.epoch!==${epoch})return;if(e.data.ready){begin63(e.data)}else{if($('mpReadyText'))$('mpReadyText').textContent='พร้อม '+e.data.readyCount+'/3 ทีม · '+(e.data.roster62||[]).join('　');if(!e.data.ownReady)parent.postMessage({type:'MW_MP_READY',epoch:${epoch}},'*')}});intro();\nparent.postMessage({type:'MW_MP_BOOT',epoch:${epoch},nonce:${JSON.stringify(nonce)}},'*');\n</script>`);
+replace('const teams=(S&&S.teams?', 'const teams=mpChild?"":(S&&S.teams?')
+replace('function statuses(){return','function statuses(){if(mpChild)return "";return')
+replace('<div class="teamstatus">${S.teams.map(t=>`<div class="${t.ready?', '<div style="display:none">${S.teams.map(t=>`<div class="${t.ready?')
+replace('function startRound(){if(S.busy||!S.shot)return;', 'function startRound(){if(S.busy||!S.shot)return;if(mpChild&&waitPhoto63())return;')
+replace('let mpWaitingStart=false;', 'let mpWaitingStart=false;('+installSync63.toString()+')('+epoch+','+JSON.stringify(nonce)+');')
 let link={key,nonce,init,acked:false,loaded:false,lastSend:0,created:Date.now(),attempt:MP.photoLink?.key===key?MP.photoLink.attempt+1:1};MP.photoLink=link;MP.frameKey=key;app.innerHTML='';app.hidden=true;frame.hidden=false;frame.removeAttribute('src');frame.onload=()=>{if(MP.photoLink!==link)return;link.loaded=true;mpPhotoSend(link)};frame.srcdoc=html;window.scrollTo(0,0);
 }
-function mpRelease(){let s=MP.state;if(s?.stage!=='campaign'||['waiting','countdown'].includes(s.recovery?.phase))return;mpPhotoFlush();let link=MP.photoLink;if(!link||link.key!==mpPhotoKey(s)){mpCampaign();return}if(!link.acked){if(Date.now()-link.created>12000&&link.attempt<3){MP.frameKey='';mpCampaign();return}mpPhotoSend(link);mpMsg(link.attempt>=3&&Date.now()-link.created>8000?'⚠ แคมเปญยังไม่ตอบกลับ • กดเชื่อม Campaign ใหม่ (ไม่ล้างคะแนน)':'กำลังเชื่อม Campaign '+s.campaign+' • ห้อง '+s.code);return}frame.contentWindow.postMessage({type:'MW_MP_RELEASE',epoch:s.campaignEpoch||0,ready:!Array.isArray(s.campaignReady)||s.campaignReady.length===3,roster62:s.teams.map((t,i)=>t.name+(s.online8?.[i]===false?' รอเชื่อมต่อ':s.campaignReady?.includes(i)?' ✓':' รอพร้อม')),readyCount:s.campaignReady?.length??3,ownReady:s.campaignReady?.includes(s.me)??true,round:s.round,counts:s.shotCounts,ownCount:s.shotCounts[s.me],scores:s.round>2?s.shots.map((x,i)=>({name:s.teams[i].name,color:COLORS[s.teams[i].colorIndex],total:Math.round(x.reduce((a,b)=>a+b.score,0)*10)/10})):null},'*')}
-window.addEventListener('message',async e=>{if(!MP.active||e.source!==frame.contentWindow||MP.state?.stage!=='campaign')return;let d=e.data,s=MP.state,link=MP.photoLink,epoch=s.campaignEpoch||0;if(!d||d.epoch!==epoch||!link||link.key!==mpPhotoKey(s))return;if(d.type==='MW_MP_BOOT'||d.type==='MW_MP_INIT_ACK'||d.type==='MW_MP_INIT_ERROR'){if(d.nonce!==link.nonce)return;if(d.type==='MW_MP_BOOT'){link.loaded=true;mpPhotoSend(link)}else if(d.type==='MW_MP_INIT_ACK'){link.acked=true;mpRelease()}else{mpMsg('⚠ โหลดแคมเปญไม่สำเร็จ • '+String(d.message||'').slice(0,100));link.created=0}return}if(d.type==='MW_MP_READY'){if(Array.isArray(s.campaignReady)&&!s.campaignReady.includes(s.me))await mpAction('campaignready',null,{epoch});return}if(d.type!=='MW_MP_SHOT')return;let count=s.shotCounts[s.me];if(d.round===count+1&&d.round===s.round){let p=mpPhotoPending(s);if(!p){let state=null;try{state=JSON.parse(JSON.stringify(d.state,(k,v)=>['roster','avatar','portrait'].includes(k)?undefined:v))}catch{}p={key:link.key,me:s.me,round:d.round,shot:d.shot,state};MP.pendingPhoto=p;mpPhotoStorage(link.key,'pending',p)}await mpPhotoFlush()}else if(d.round===count){mpRelease()}});
+function mpRelease(){let s=MP.state;if(s?.stage!=='campaign'||['waiting','countdown'].includes(s.recovery?.phase))return;mpPhotoFlush();let link=MP.photoLink;if(!link||link.key!==mpPhotoKey(s)){mpCampaign();return}if(!link.acked){if(Date.now()-link.created>12000&&link.attempt<3){MP.frameKey='';mpCampaign();return}mpPhotoSend(link);mpMsg(link.attempt>=3&&Date.now()-link.created>8000?'⚠ แคมเปญยังไม่ตอบกลับ • กดเชื่อม Campaign ใหม่ (ไม่ล้างคะแนน)':'กำลังเชื่อม Campaign '+s.campaign+' • ห้อง '+s.code);return}frame.contentWindow.postMessage({type:'MW_MP_RELEASE',epoch:s.campaignEpoch||0,nonce63:link.nonce,startAt63:s.campaignStart63||0,offset63:MP.offset,shootAt63:s.shootAt63||0,confirmed63:s.confirmed63?.includes(s.me),names63:s.teams.map((t,i)=>t.name+(s.shotCounts[i]>=s.round?' ✓ ส่งแล้ว':s.online8?.[i]===false&&!t.ai?' รอเชื่อมต่อ':t.ai||s.confirmed63?.includes(i)?' ✓ พร้อม':' กำลังเลือก')),ready:!Array.isArray(s.campaignReady)||s.campaignReady.length===3,roster62:s.teams.map((t,i)=>t.name+(s.online8?.[i]===false?' รอเชื่อมต่อ':s.campaignReady?.includes(i)?' ✓':' รอพร้อม')),readyCount:s.campaignReady?.length??3,ownReady:s.campaignReady?.includes(s.me)??true,round:s.round,counts:s.shotCounts,ownCount:s.shotCounts[s.me],scores:s.round>2?s.shots.map((x,i)=>({name:s.teams[i].name,color:COLORS[s.teams[i].colorIndex],total:Math.round(x.reduce((a,b)=>a+b.score,0)*10)/10})):null},'*')}
+window.addEventListener('message',async e=>{if(!MP.active||e.source!==frame.contentWindow||MP.state?.stage!=='campaign')return;let d=e.data,s=MP.state,link=MP.photoLink,epoch=s.campaignEpoch||0;if(!d||d.epoch!==epoch||!link||link.key!==mpPhotoKey(s))return;if(d.type==='MW_MP_BOOT'||d.type==='MW_MP_INIT_ACK'||d.type==='MW_MP_INIT_ERROR'){if(d.nonce!==link.nonce)return;if(d.type==='MW_MP_BOOT'){link.loaded=true;mpPhotoSend(link)}else if(d.type==='MW_MP_INIT_ACK'){link.acked=true;mpRelease()}else{mpMsg('⚠ โหลดแคมเปญไม่สำเร็จ • '+String(d.message||'').slice(0,100));link.created=0}return}if(d.type==='MW_MP_PHOTO_READY'){if(link.nonce===d.nonce&&d.round===s.round&&!s.confirmed63?.includes(s.me)&&s.shotCounts[s.me]<s.round)await mpAction('photoready63',null,{epoch,round:s.round});return}if(d.type==='MW_MP_READY'){if(Array.isArray(s.campaignReady)&&!s.campaignReady.includes(s.me))await mpAction('campaignready',null,{epoch});return}if(d.type!=='MW_MP_SHOT')return;let count=s.shotCounts[s.me];if(d.round===count+1&&d.round===s.round){let p=mpPhotoPending(s);if(!p){let state=null;try{state=JSON.parse(JSON.stringify(d.state,(k,v)=>['roster','avatar','portrait'].includes(k)?undefined:v))}catch{}p={key:link.key,me:s.me,round:d.round,shot:d.shot,state};MP.pendingPhoto=p;mpPhotoStorage(link.key,'pending',p)}await mpPhotoFlush()}else if(d.round===count){mpRelease()}});
 // Override actions, only when connected. Offline game remains unchanged.
 render=function(){if(MP.active)mpRender();else SOLO.render()};save=function(){if(!MP.active)SOLO.save()};
 scout=function(i){if(MP.active){cue45('scout');mpAction('scout',i)}else SOLO.scout(i)};toggleFav46=function(i){if(MP.active)mpAction('fav',i);else SOLO.toggleFav46(i)};audPage45=function(n){if(MP.active){MP.page=n;G.audPage45=n;audition45();window.scrollTo(0,0)}else SOLO.audPage45(n)};
