@@ -420,6 +420,8 @@ def redact_briefs(b,i):
     e=b.get('eliminated')
     if e and e['ti']!=i:e.pop('brief',None)
 
+# Presence is transient. Polls must never change the room revision or the saved scores.
+presence62={}
 def view(s,i):
     v=copy.deepcopy(s);v.pop('ops40',None);v.pop('botPending',None);v['mode']=s.get('mode','3human');v['humanLimit']=human_limit(s);v['me']=i;v['serverTime']=now()
     for j,t in enumerate(v['teams']):
@@ -434,6 +436,10 @@ def view(s,i):
                      {key:p[key] for key in ('id','n','pic') if key in p}
                      for k,p in enumerate(v['pool'])]
     if s['stage']=='campaign':
+        stamp=now()
+        seen=presence62.setdefault(s['code'],{})
+        seen[i]=stamp
+        v['online8']=[bool(t.get('ai') or stamp-seen.get(j,-60000)<25000) for j,t in enumerate(s['teams'])]
         v['shotCounts']=[len(x) for x in v['shots']];v['shots']=[x if j==i or s['round']>2 else [] for j,x in enumerate(v['shots'])]
         # Do not expose in-progress rival shot; reveal only completed rounds after 2.
         for j in range(3):
@@ -510,7 +516,7 @@ def live_index():
     if not parts:raise RuntimeError('V60 assets missing')
     instructions=json.loads(gzip.decompress(base64.b64decode(''.join(p.read_text() for p in parts))))
     html=''.join(original[x[0]:x[0]+x[1]] if isinstance(x,list) else x for x in instructions)
-    return patch61(html).replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
+    return patch61(html).replace("TRIAL 61","LIVE 62").replace("else if(s.stage==='campaign')msg=s.shotCounts[i]>=s.round?'ส่งแล้ว':'กำลังถ่าย';","else if(s.stage==='campaign')msg=(i===s.me?'คุณ · ':'')+(s.campaignReady?.length<3?(s.campaignReady.includes(i)?'✓ พร้อม':'รอพร้อม'):s.shotCounts[i]>=s.round?'✓ ส่งภาพแล้ว':'ภาพ '+s.round+'/5');").replace("if(off)msg='หลุด • รอเชื่อมต่อ'","if(off)msg='รอเชื่อมต่อ'").replace('</script></html>','</script><script src="/multiplayer.js"></script></html>',1)
 
 def patch43(html):
     # The previous opening panel remains in the DOM while the game iframe is active.
@@ -814,4 +820,10 @@ class Handler(BaseHTTPRequestHandler):
             size=int(self.headers.get('Content-Length',0));require(0<size<100000);b=json.loads(self.rfile.read(size));self.api('POST',b)
         except (ValueError,TypeError) as e:self.reply(400,{'error':str(e)})
 if __name__=='__main__':
+    # One read-only diagnostic snapshot, no session tokens or player data.
+    import hashlib
+    for code,raw in DB.execute('select code,state from rooms'):
+        if hashlib.sha256(code.encode()).hexdigest()[:16]!='cac215ec068e7c55':continue
+        room=json.loads(raw)
+        print('sync62 snapshot',room.get('stage'),room.get('campaign'),room.get('round'),room.get('campaignReady'),[len(x) for x in room.get('shots',[])],room.get('recovery',{}).get('phase'),room.get('campaignEpoch',0),flush=True)
     port=int(os.environ.get('PORT','8000'));print(f'MENTOR WARS Multiplayer: http://localhost:{port}',flush=True);ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()
