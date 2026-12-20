@@ -2,7 +2,7 @@
 import json, sqlite3, threading, time, random, secrets, string, os, math, copy
 import runway as rw
 import tvc
-import zero,battle
+import zero,battle,heart78
 from door61 import patch61
 import functools,base64,gzip
 import recovery_lobby as recovery
@@ -23,12 +23,13 @@ def require(ok,msg='คำสั่งไม่ถูกต้องหรือ
 def integer(x,lo,hi):
     require(type(x) is int and lo<=x<=hi);return x
 TIERS = ['F','B','A','S','SS','SSS']
-COSTS = [14,19,22,26,30]
+COSTS = [22,30,38,44,50]
+FOCUS=[[],[4,2,5],[3,1],[2,0,5],[4,0],[3,1,2],[2,5]]
 
 def grow(member, gain):
     index = TIERS.index(member['rank'])
     member['growth'] = member.get('growth',0) + gain
-    if index < len(COSTS) and member['growth'] >= COSTS[index]:
+    if index < len(COSTS) and member['growth'] >= COSTS[index] and sum(member['s'])>=6*[0,0,62,67,74][index]:
         member['growth'] -= COSTS[index]
         member['rank'] = TIERS[index+1]
 
@@ -109,7 +110,7 @@ def results(s):
         t=s['teams'][i];sh=s['shots'][i];reward=[36000,30000,24000][j];t['fund']+=reward
         for p in t['members']:
             before=sum(p['s'])
-            h=[x for x in sh if x['talent']==p['n']];ok=sum(x['success'] for x in h);adv=sum(x['success'] and x['pose'] in ['ท่าพิเศษ','เมจิกโมเมนต์'] for x in h);p['s'][4]=min(100,p['s'][4]+len(h));p['s'][2]=min(100,p['s'][2]+adv//2);p['other'][2]=max(0,min(100,p['other'][2]+2*ok-len(h)))
+            h=[x for x in sh if x['talent']==p['n']];ok=sum(x['success'] for x in h);adv=sum(x['success'] and x['pose'] in ['ท่าพิเศษ','เมจิกโมเมนต์'] for x in h);p['s'][4]=min(100,p['s'][4]+min(2,len(h)));p['s'][2]=min(100,p['s'][2]+min(1,adv//2));p['other'][2]=max(0,min(100,p['other'][2]+2*ok-len(h)))
             grow(p,sum(p['s'])-before)
         rs.append(dict(teamIndex=i,name=t['name'],rank=j+1,total=round(sum(x['score'] for x in sh),1),reward=reward,shots=sh))
     s['results']=rs;s['history'].append(dict(no=s['campaign'],results=copy.deepcopy(rs)));s['stage']='results';s['ready']=[]
@@ -184,6 +185,7 @@ def action(s,i,b):
     if st=='done' and a=='continue3':
         require(s['campaign']==2 and s.get('runwayV6') and i==0)
         s['campaign']=3;training(s);return
+    if st=='heart':heart78.action(s,i,b,now(),require);return
     if st=='battle':battle.action(s,i,b,now(),require);return
     if st=='zero':zero.action(s,i,b,now());return
     if st=='tvc':tvc.action(s,i,b,now());return
@@ -207,7 +209,11 @@ def action(s,i,b):
     elif a=='start':
         require(st=='lobby' and i==0 and len(s['teams'])==human_limit(s),'จำนวนเมเทอร์จริงยังไม่ครบ');
         if human_limit(s)==2:add_bot(s)
-        if s.get('lab60'):
+        if s.get('lab78'):
+            for j,t in enumerate(s['teams']):t['members']=copy.deepcopy(s['pool'][j*4:j*4+(1 if j==2 else 2)])
+            s.update(campaign=6,battle=dict(winner=0))
+            training(s)
+        elif s.get('lab60'):
             for j,t in enumerate(s['teams']):
                 t['members']=copy.deepcopy(s['pool'][j*4:j*4+4])
                 t['members'][0]['ego']=65
@@ -253,17 +259,21 @@ def action(s,i,b):
         require(st=='academy' and not t['classDone']);c=DATA['classes'][integer(arg,0,len(DATA['classes'])-1)];require(t['fund']>=c[1] and all(p.get('classes44',0)<2 for p in t['members']),'เงินหรือสิทธิ์ไม่พอ');t['fund']-=c[1]
         for p in t['members']:
             before=sum(p['s'])
-            for k,v in [(c[2],c[3]),(c[4],c[5])]:p['s'][k]=min(100,p['s'][k]+(math.ceil(v/2) if p['s'][k]>=80 else v))
+            for k,v in [(c[2],c[3]),(c[4],c[5])]:p['s'][k]=min(100,p['s'][k]+(1 if p['s'][k]>=80 else max(1,v-1) if p['s'][k]>=65 else v))
             grow(p,sum(p['s'])-before)
             p['classes44']=p.get('classes44',0)+1
         t['log'].append(c[0]+' • ทั้งทีม')
     elif a=='classdone':require(st=='academy' and not t['classDone']);t['classDone']=True;t['trainEnd23']=now()+40000;t['private8']={str(p['id']):p['s'][:] for p in t['members']}
     elif a=='private':
-        require(st=='academy' and t['classDone'] and not t['trainingDone'] and t['tp']>=2);k=integer(b.get('skill'),0,5);p=next((p for p in t['members'] if p['id']==arg),None);require(p and p['s'][k]<100);before=p['s'][k];p['s'][k]=min(100,p['s'][k]+(1 if p['s'][k]>=80 else 2));grow(p,p['s'][k]-before);p['privateTP']=p.get('privateTP',0)+2;mood(t);t['tp']-=2;t['log'].append(p['n']+' • Private '+str(k+1))
+        require(st=='academy' and t['classDone'] and not t['trainingDone'] and t['tp']>=2);k=integer(b.get('skill'),0,5);p=next((p for p in t['members'] if p['id']==arg),None);require(p and p['s'][k]<100);before=p['s'][k];fee=4 if before>=80 else 2;require(t['tp']>=fee)
+        bonus=before<65 and p.get('coached78')!=s['campaign'] and k in FOCUS[s['campaign']] and t['profile'].get(['sing','dance','a','runway','p','g'][k],65)>=75
+        if bonus:p['coached78']=s['campaign']
+        p['s'][k]+=1+int(bonus);grow(p,p['s'][k]-before);p['privateTP']=p.get('privateTP',0)+fee;mood(t);t['tp']-=fee;t['log'].append(p['n']+' • Private '+str(k+1))
     elif a=='traindone':
         require(st=='academy' and t['classDone'] and not t['trainingDone']);t['trainingDone']=True;t.pop('trainEnd23',None)
         if all(t['trainingDone'] for t in s['teams']):
-            if s['campaign']==5:battle.start(s,now())
+            if s['campaign']==6:heart78.start(s,now())
+            elif s['campaign']==5:battle.start(s,now())
             elif s['campaign']==4:zero.start(s,now())
             elif s['campaign']==3:tvc.start(s,now())
             elif s['campaign']==2:s['runwayV6']=True;rw.start(s,now())
@@ -355,8 +365,8 @@ def bot_plan(s,i):
                 tier=2 if t['fund']>=121500 else 1 if t['fund']>=67500 else 0
                 cmd=dict(action='learn',value=(9 if s['campaign']==4 and count==1 else 0 if count==0 else 6)+tier)
             else:cmd=dict(action='classdone')
-        elif t['tp']>=2 and any(p['s'][j]<100 for p in t['members'] for j in (2,4,5)):
-            p,j=min(((p,j) for p in t['members'] for j in (2,4,5) if p['s'][j]<100),key=lambda x:x[0]['s'][x[1]]);cmd=dict(action='private',value=p['id'],skill=j);delay=350
+        elif t['tp']>=2 and any(p['s'][j]<100 and (p['s'][j]<80 or t['tp']>=4) for p in t['members'] for j in FOCUS[s['campaign']]):
+            p,j=min(((p,j) for p in t['members'] for j in FOCUS[s['campaign']] if p['s'][j]<100 and (p['s'][j]<80 or t['tp']>=4)),key=lambda x:x[0]['s'][x[1]]);cmd=dict(action='private',value=p['id'],skill=j);delay=350
         else:cmd=dict(action='traindone')
     elif st=='campaign' and (not s.get('sync63') or s['campaign']!=1 or (s.get('shootAt63') and now()>=s['shootAt63'])) and ('campaignReady' not in s or len(s['campaignReady'])==3) and len(s['shots'][i])<s['round']:k=('shot',s['campaign'],s['round']);cmd=dict(action='botshot');delay=10000
     elif st=='blackroom':
@@ -371,7 +381,16 @@ def bot_plan(s,i):
     return (list(k),cmd,delay) if k else None
 
 def drive(s):
-    if s['stage']=='battle':return battle.drive(s,now(),apply41)
+    if s['stage']=='heart':return heart78.drive(s,now(),require)
+    if s['stage']=='battle':
+        q=s['battle']
+        if q['k']=='end':
+            if now()<q['start']+10000:return False
+            s['campaign']=6;training(s)
+            for t in s['teams']:
+                if not t['members']:t.update(classDone=True,trainingDone=True)
+            return True
+        return battle.drive(s,now(),apply41)
     if s['stage']=='campaign' and s['campaign']==2 and not any(s['shots']) and all(3<=len(t['members'])<=5 for t in s['teams']):
         s['runwayV6']=True;rw.start(s,now());return True
     if s['stage']=='zero':
@@ -496,6 +515,7 @@ def view(s,i):
             for j,row in enumerate(f['records']):
                 if i!=j and len(row)==f['round']:row[-1]={}
         if f['phase']=='choose':f['picks']=[p if i==j else None for j,p in enumerate(f['picks'])]
+    if s['stage']=='heart':heart78.redact(v,i)
     if s['stage']=='battle':battle.redact(v,i)
     zero.redact(v,s,i)
     rw.redact(v,s,i)
@@ -517,7 +537,7 @@ def dispatch(path,method,body=None,token=''):
             while True:
                 code=''.join(secrets.choice(string.ascii_uppercase+string.digits) for _ in range(6))
                 if not DB.execute('select 1 from rooms where code=?',(code,)).fetchone():break
-            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=True,lab42=b.get('lab42') is True,lab60=b.get('lab60') is True,lab55=b.get('lab55') is True,mode=mode,lab33=b.get('lab33') is True,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
+            mode=b.get('mode','3human');require(mode in ('2ai','3human'),'โหมดไม่ถูกต้อง');s=dict(runwayV6=True,lab42=b.get('lab42') is True,lab78=b.get('lab78') is True,lab60=b.get('lab60') is True,lab55=b.get('lab55') is True,mode=mode,lab33=b.get('lab33') is True,campaignSync=b.get('campaignSync') is True,code=code,rev=0,stage='lobby',teams=[],pool=pool(),index=0,live=None,lotResult=None,archive=[],ready=[],campaign=1,history=[],results=[],black=None,blackArchive=[]);t=team(b,s);s['teams'].append(t);bump(s);return {'room':code,'token':t['token'],'state':view(s,0)}
         if u.path=='/api/join':
             s=read(str(b.get('room','')).upper());require(s['stage']=='lobby' and len(s['teams'])<human_limit(s),'ห้องเต็มหรือเริ่มเกมแล้ว');t=team(b,s);s['teams'].append(t);bump(s);return {'room':s['code'],'token':t['token'],'state':view(s,len(s['teams'])-1)}
         s=read(str(b.get('room','')).upper());i=get_player(s,token)
@@ -533,6 +553,14 @@ def dispatch(path,method,body=None,token=''):
         drive(s);bump(s);return view(s,i)
 @functools.lru_cache(maxsize=1)
 def live_index():
+    import re
+    assets={str(j):m.group() for j,m in enumerate(re.finditer('[a-zA-Z0-9+/=]{256,}',legacy63()))}
+    def resolve(m):
+        k=m.group(1)
+        return assets[k] if k.isdigit() else base64.b64encode((ROOT/(k+'.webp')).read_bytes()).decode()
+    return re.sub(r'@release78:(\d+|ASSET[a-f0-9]{40})@',resolve,gzip.decompress((ROOT/'game78.gz').read_bytes()).decode())
+
+def legacy63():
     original=(ROOT/'index.html').read_text(encoding='utf-8')
     parts=sorted(ROOT.glob('live60-*.txt'))
     if not parts:raise RuntimeError('V60 assets missing')
@@ -832,6 +860,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u=urlparse(self.path)
         if u.path in ('/api/state','/api/availability'):self.api('GET');return
+        if u.path=='/api/version':self.reply(200,dict(version=78,campaigns=6));return
         if u.path=='/runway':
             p=ROOT/'prototypes/campaign2-runway.html';d=p.read_text().replace('</body>','<script src="/runway-network.js"></script></body>').encode('utf-8');self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d);return
         files={'/':'index.html','/index.html':'index.html','/v22':'index.html','/v22/':'index.html','/multiplayer.js':'multiplayer.js','/runway-network.js':'runway-network.js','/recover':'recovery.html','/Mentor-Wars-V22.html':'index.html'}
@@ -842,10 +871,4 @@ class Handler(BaseHTTPRequestHandler):
             size=int(self.headers.get('Content-Length',0));require(0<size<100000);b=json.loads(self.rfile.read(size));self.api('POST',b)
         except (ValueError,TypeError) as e:self.reply(400,{'error':str(e)})
 if __name__=='__main__':
-    # One read-only diagnostic snapshot, no session tokens or player data.
-    import hashlib
-    for code,raw in DB.execute('select code,state from rooms'):
-        if hashlib.sha256(code.encode()).hexdigest()[:16]!='cac215ec068e7c55':continue
-        room=json.loads(raw)
-        print('sync62 snapshot',room.get('stage'),room.get('campaign'),room.get('round'),room.get('campaignReady'),[len(x) for x in room.get('shots',[])],room.get('recovery',{}).get('phase'),room.get('campaignEpoch',0),flush=True)
     port=int(os.environ.get('PORT','8000'));print(f'MENTOR WARS Multiplayer: http://localhost:{port}',flush=True);ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()

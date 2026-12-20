@@ -85,7 +85,7 @@ def finalize(s,now):
     for j,i in enumerate(rank):
         t=s['teams'][i];t['fund']+=REWARDS[j];a=records[i];r['safeIds'][i]=min(a,key=lambda x:(-x['score'],-int(x['perfect']),x['id']))['id']
         for p in t['members']:
-            walks=[x for x in a if x['id']==p['id']];p['s'][3]=min(100,p['s'][3]+len(walks));p['s'][2]=min(100,p['s'][2]+sum(x['poseSuccess'] for x in walks))
+            walks=[x for x in a if x['id']==p['id']];p['s'][3]=min(100,p['s'][3]+min(2,len(walks)));p['s'][2]=min(100,p['s'][2]+min(1,sum(x['poseSuccess'] for x in walks)))
         rs.append(dict(teamIndex=i,name=t['name'],rank=j+1,total=sum(x['score'] for x in a),reward=REWARDS[j],shots=copy.deepcopy(a)))
     s['results']=rs;s['shots']=copy.deepcopy(records);s['history'].append(dict(no=s['campaign'],kind='runway',results=copy.deepcopy(rs)));phase(r,'final',now,120)
 
