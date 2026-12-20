@@ -110,7 +110,7 @@ if(changed && old && old.code===s.code && ['academy','campaign','runway'].includ
  }
 }
 MP.offset=s.serverTime-Date.now();MP.state=s;info42(s);mpRecovery.style.display=s.stage==='campaign'&&s.campaign===1&&s.me===0?'block':'none';mpReconnect22.style.display=s.stage==='campaign'?'block':'none';if(s.stage!=='campaign')MP.photoLink=null;MP.lastSeen8=Date.now();
-if(s.stage==='heart'){clearInterval(liveTimer);MP.lastRev=s.rev;$('bar8').hidden=true;Film66.network78(s);return}
+if(s.stage==='heart'){clearInterval(liveTimer);MP.lastRev=s.rev;Film66.network78(s);state8();return}
 if(old?.stage==='battle'&&s.stage!=='battle')Battle57.stop()
 if(s.stage==='campaign'&&s.campaign===1){
  if(['waiting','countdown'].includes(s.recovery?.phase)){location.replace('/recover');return}
