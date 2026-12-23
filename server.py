@@ -859,6 +859,16 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,TypeError,IndexError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
     def do_GET(self):
         u=urlparse(self.path)
+        if u.path in ('/v128','/v128/'):
+            d=(ROOT/'star128.gz').read_bytes()
+            self.send_response(200)
+            self.send_header('Content-Type','text/html; charset=utf-8')
+            self.send_header('Content-Encoding','gzip')
+            self.send_header('Cache-Control','no-cache')
+            self.send_header('Content-Length',str(len(d)))
+            self.end_headers()
+            self.wfile.write(d)
+            return
         if u.path in ('/api/state','/api/availability'):self.api('GET');return
         if u.path=='/api/version':self.reply(200,dict(version=78,campaigns=6));return
         if u.path=='/runway':
