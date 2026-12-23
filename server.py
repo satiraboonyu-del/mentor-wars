@@ -551,6 +551,39 @@ def dispatch(path,method,body=None,token=''):
         if op is not None:
             ops.append(op);del ops[:-64]
         drive(s);bump(s);return view(s,i)
+
+MOBILE129='''<style>
+button,[role=button]{touch-action:manipulation}
+#liveRail{transition:width .2s linear}
+@media(max-width:760px){
+ body{margin:0;padding-bottom:env(safe-area-inset-bottom);-webkit-text-size-adjust:100%}
+ header{position:relative;flex-wrap:wrap;gap:5px;padding:8px;font-size:13px}
+ #app{padding:8px;max-width:100%;box-sizing:border-box}
+ #app #hub40 .grid40,#app .auctionLayout{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ #hub40 .card40,#hub40 .grid40>*{min-width:0;box-sizing:border-box}
+ #hub40 .hero40,.auctionDock .row{flex-wrap:wrap}
+ input,select,textarea{font-size:16px!important;max-width:100%;box-sizing:border-box}
+ #hub40 button:not([data-mp-avatar]),.auctionDock button,header button{min-height:44px}
+ #bar8:not([hidden]),#liveStates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #bar8>*,#liveStates>*{min-width:0;overflow-wrap:anywhere;font-size:12px;padding:4px}
+ .auctionDock{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+}
+</style>'''
+
+@functools.lru_cache(maxsize=1)
+def entry129():
+    doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
+    trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
+    rooms='''<button onclick="location.assign('/rooms#multiplayer')">🌐 Multiplayer · 2–3 คน</button>'''
+    return gzip.compress(doc.replace(trial,rooms+trial,1).replace('<header>',MOBILE129+'<header>',1).encode(),2)
+
+@functools.lru_cache(maxsize=1)
+def rooms129():
+    doc=live_index().replace('MENTOR WARS / LIVE 78','STAR DYNASTY · MULTIPLAYER').replace('/multiplayer.js?v=78','/multiplayer.js?v=129')
+    doc=doc.replace('<header>',MOBILE129+'<header>',1)
+    doc=doc.replace("$('liveStates').innerHTML=G.teams.map","const states129=G.teams.map").replace("$('liveFeed').innerHTML=history46(l.feed);","stable129('liveStates',states129);stable129('liveFeed',history46(l.feed));")
+    return gzip.compress(doc.encode(),2)
+
 @functools.lru_cache(maxsize=1)
 def live_index():
     import re
@@ -859,8 +892,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,TypeError,IndexError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
     def do_GET(self):
         u=urlparse(self.path)
-        if u.path in ('/v128','/v128/'):
-            d=(ROOT/'star128.gz').read_bytes()
+        if u.path in ('/v128','/v128/','/rooms','/rooms/'):
+            d=rooms129() if u.path.startswith('/rooms') else entry129()
             self.send_response(200)
             self.send_header('Content-Type','text/html; charset=utf-8')
             self.send_header('Content-Encoding','gzip')
