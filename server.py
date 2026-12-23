@@ -571,10 +571,22 @@ button,[role=button]{touch-action:manipulation}
 </style>'''
 
 @functools.lru_cache(maxsize=1)
+def full129():
+    doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
+    trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
+    button='<button class="gold" onclick="location.assign(\'/v129?online=1\')">✦ Multiplayer · Mission 1–8</button>'
+    doc=doc.replace('V128 TEST MODE','V129 • FULL MULTIPLAYER').replace(trial,button+trial,1)
+    doc=doc.replace('return {academy,start,stop,hit,poster:', 'return {pic,academy,start,stop,hit,poster:').replace('fire,tap,judges,preview,guide}', 'fire,tap,judges,preview,guide,art,prop,runway116,art8}')
+    doc=doc.replace('avatars20();if(G.stage', 'avatars20();if(new URLSearchParams(location.search).has("online")){}else if(G.stage')
+    script=(ROOT/'league.js').read_text()
+    doc=doc.replace('<header>',MOBILE129+'<style>'+(ROOT/'league.css').read_text()+'</style><header>',1)
+    return gzip.compress(doc.replace('</script></html>','</script><script>'+script+'</script></html>').encode(),2)
+
+@functools.lru_cache(maxsize=1)
 def entry129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    rooms='''<button onclick="location.assign('/rooms#multiplayer')">🌐 Multiplayer · 2–3 คน</button>'''
+    rooms='''<button class="gold" onclick="location.assign('/v129?online=1')">V129 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
     return gzip.compress(doc.replace(trial,rooms+trial,1).replace('<header>',MOBILE129+'<header>',1).encode(),2)
 
 @functools.lru_cache(maxsize=1)
@@ -892,8 +904,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,TypeError,IndexError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
     def do_GET(self):
         u=urlparse(self.path)
-        if u.path in ('/v128','/v128/','/rooms','/rooms/'):
-            d=rooms129() if u.path.startswith('/rooms') else entry129()
+        if u.path in ('/v129','/v129/','/v128','/v128/','/rooms','/rooms/'):
+            d=full129() if u.path.startswith('/v129') else rooms129() if u.path.startswith('/rooms') else entry129()
             self.send_response(200)
             self.send_header('Content-Type','text/html; charset=utf-8')
             self.send_header('Content-Encoding','gzip')
@@ -911,7 +923,12 @@ class Handler(BaseHTTPRequestHandler):
         p=ROOT/files[u.path];d=live_index().encode('utf-8') if p.name=='index.html' else p.read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8' if p.suffix=='.html' else 'text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
     def do_POST(self):
         try:
-            size=int(self.headers.get('Content-Length',0));require(0<size<100000);b=json.loads(self.rfile.read(size));self.api('POST',b)
+            size=int(self.headers.get('Content-Length',0));require(0<size<100000);b=json.loads(self.rfile.read(size))
+            if self.path=='/api/v129':
+                import league
+                require(isinstance(b,dict))
+                self.reply(200,league.dispatch(DB_PATH,b,self.headers.get('Authorization','').removeprefix('Bearer ')))
+            else:self.api('POST',b)
         except (ValueError,TypeError) as e:self.reply(400,{'error':str(e)})
 if __name__=='__main__':
     port=int(os.environ.get('PORT','8000'));print(f'MENTOR WARS Multiplayer: http://localhost:{port}',flush=True);ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()
