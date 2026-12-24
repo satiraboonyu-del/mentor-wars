@@ -63,3 +63,17 @@ body.league{background:radial-gradient(ellipse at 50% 0,#392345,transparent 68%)
 #radar129{width:min(100%,300px);margin:auto}
 .skills129{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;color:#a9dcff;font-size:14px}
 @media(max-width:500px){#build129 .paths24{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.league [hidden]{display:none!important}
+.league .directorPreview129{display:flex;align-items:center;gap:14px;text-align:left;padding:12px;margin:10px auto;background:#15152c;border:1px solid #80d3ff55;border-radius:16px;max-width:430px}
+.league .directorPreview129 img{width:78px;height:92px;object-fit:cover;object-position:center 20%;border-radius:10px;border:1px solid #90dfff}
+.league .directorPreview129 b{display:block;color:#a5e4ff;font-size:18px}
+.league .directorPreview129 small{display:block;margin-top:6px}
+.league #avatarGrid129{max-width:560px;margin:12px auto 16px}
+.league #avatarGrid129 .avatar129{position:relative;isolation:isolate;border:2px solid transparent;background:#141221;gap:4px;padding:4px;min-width:0;touch-action:manipulation}
+.league #avatarGrid129 .avatar129 img{max-height:none;aspect-ratio:4/5;pointer-events:none}
+.league #avatarGrid129 .avatar129.pick129{border-color:#9be1ff;box-shadow:0 0 12px #56caff5c;background:#20395a;color:#c1eeff}
+.league .portraitLabel129{font-size:clamp(10px,2.8vw,13px)}
+.league .avatarCheck129{display:none;position:absolute;top:7px;right:7px;border-radius:100%;width:22px;height:22px;line-height:22px;background:#a1e9ff;color:#101929;font-weight:bold}
+.league .avatar129.pick129 .avatarCheck129{display:block}
+.league .nextDock129{position:sticky;bottom:0;z-index:8;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:#171020ee;border-top:1px solid #ffffff18;border-radius:12px}
+.league #directorError129{color:#ffb1b1;font-weight:700;min-height:1em}

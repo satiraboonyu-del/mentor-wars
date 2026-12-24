@@ -14,7 +14,7 @@ const palette=['#8edbff','#ff9dd6','#ffdc86'],arrows=['↑','→','↓','←'],i
 const formats={flower:'ให้ดอกไม้',hug:'กอด',kiss:'สารภาพรัก',throne:'THE THRONE',photo:'กดชัตเตอร์',walk:'ก้าว',runway:'เดินแบบ',battle:'ดวลท่าโพส',spot:'เก็บจังหวะ',cue:'SELL THE STORY',interview:'TOP 3 INTERVIEW'}
 const cash=n=>n.toLocaleString('en-US'),image=id=>'<img alt="" src="'+portrait({pic:id})+'">',face=id=>'<img alt="" src="'+avatarArt(id)+'">',btn=(label,v=0,c='gold wide129')=>'<button class="'+c+'" data-v="'+v+'">'+label+'</button>'
 const code=(url.get('room')||'').toUpperCase(),saved=key=>{try{return localStorage.getItem(key)}catch{return ''}}
-let ticket=saved('sd129:'+code),state,offset=0,seq=0,avatar=0,fail=0,next=0,busy=false,pending=[],signature='',lastCue='',lockUntil=0,stamp=0
+let ticket=saved('sd129:'+code),state,offset=0,seq=0,avatar=Math.max(0,Math.min(7,Number(saved('sd129avatar'))||0)),fail=0,next=0,busy=false,pending=[],signature='',lastCue='',lockUntil=0,stamp=0
 const now=()=>Date.now()+offset,age=()=>now()-state.start
 document.body.classList.add('league')
 app.hidden=false;frame.hidden=true
@@ -25,11 +25,19 @@ function readSkills(){return Object.fromEntries(AXES.map(([k])=>[k,+$('mp'+k).va
 function skillBoard(){
  const raw=board24('mp')
  return '<section id="build129">'+raw.slice(0,raw.indexOf('</section>')+10).replace('MENTOR　 /　 01','DIRECTOR　 /　 ONLINE').replace('เลือกสายเมนเทอร์','สร้างทักษะ Director').replaceAll('การนำเสนอ','สมาธิ').replace('ชัตเตอร์แรง','จับเวลาแม่น')+
- '<div hidden id="mpeffects"></div><div id="radar129"></div></div></section>'
+ '<div id="radar129"></div></div></section>'
 }
 window.mpRadar=()=>{
- paint24('mp')
  const q=readSkills(),v=Object.values(q),sum=v.reduce((a,b)=>a+b,0)
+ // The online card omits the single-player demo selector and its preview.
+ // Render only elements contained in this card.
+ AXES.forEach(([k])=>{
+  const n=q[k],level=n>=75?'strong':n>=55?'average':'weak',score=$('mp'+k+'v'),fill=$('mp'+k+'fill')
+  score.textContent=n;score.setAttribute('aria-label',n+' แต้ม');fill.style.width=n+'%';fill.dataset.level=level
+ })
+ const ix=paths24.findIndex(p=>p[2].every((n,i)=>n===v[i]))
+ paths24.forEach((_,i)=>$('mppath24'+i).setAttribute('aria-pressed',String(ix===i)))
+ put('mplabel24',paths24[ix]?.[0]||'กำหนดเอง')
  put('mpSum',sum+' / 390 แต้ม')
  const pt=(i,r)=>[158+Math.sin(i*Math.PI/3)*r,131-Math.cos(i*Math.PI/3)*r]
  const poly=a=>a.map((n,i)=>pt(i,n).join(',')).join(' ')
@@ -39,12 +47,51 @@ window.mpRadar=()=>{
  $('mpadvice24').textContent='เทียบกับค่า 65 · ช่องถ่ายแบบ '+signed(e.width)+' จุด · ช่องเดินแบบ '+signed(e.stride)+' จุด · ความเร็วเข็มเดิน '+signed((e.pace-1)*100)+'% · เวลาพักเมื่อกดลูกศรผิด '+(500-4*(q.g-65))+' มิลลิวินาที · ช่วงจับเวลา '+(2500+10*(q.p+q.sing-130))+' มิลลิวินาที · เวลารับคะแนนเต็มหัวใจและดาว '+signed(4*(q.a-65))+' มิลลิวินาที'
 }
 function setup(){
- app.innerHTML='<section class="box129"><small>✦　STAR DYNASTY　 /　 V129</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · เล่นพร้อมกันทั้ง 8 Mission</p><div class="grid129 four129">'+Array.from({length:8},(_,i)=>'<button class="mini129 '+(!i?'pick129':'')+'" aria-label="Director '+(i+1)+'" data-a="'+i+'">'+face(i)+'</button>').join('')+'</div><input id="who129" maxlength="22" placeholder="ชื่อ Director" autocomplete="nickname">'+skillBoard()+'<button id="create129" class="gold wide129">สร้างห้องใหม่</button><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters"><button id="join129" class="wide129">เข้าห้องเพื่อน</button><div id="notice129"></div><small>แข่งแบบค่ายต่อค่าย · ประมูล 4 ดาวรุ่งต่อค่าย · ส่งตัวแทนลุยแต่ละภารกิจ · M01–07 รวม 40% + M08 อีก 60%</small></section>'
- try{const q=JSON.parse(saved('director129'));if(q&&AXES.every(([k])=>Number.isInteger(q[k])&&q[k]>=40&&q[k]<=90)&&AXES.reduce((n,[k])=>n+q[k],0)===390)AXES.forEach(([k])=>$('mp'+k).value=q[k])}catch{}
- window.mpRadar()
+ app.innerHTML='<section class="box129"><small>✦ STAR DYNASTY / V129</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · เล่นพร้อมกันทั้ง 8 Mission</p>'+
+ '<div id="directorStep129">'+
+ '<h2>เลือก Director ของคุณ</h2><div class="directorPreview129"><img id="avatar129" alt="Director ที่เลือก"><div><b id="selected129"></b><small>แตะรูปด้านล่างเพื่อเปลี่ยนตัวละคร</small></div></div>'+
+ '<div class="grid129 four129" id="avatarGrid129">'+Array.from({length:8},(_,i)=>'<button type="button" class="mini129 avatar129" aria-label="Director '+(i+1)+'" aria-pressed="false" data-a="'+i+'">'+face(i)+'<span class="portraitLabel129">Director '+(i+1)+'</span><span class="avatarCheck129" aria-hidden="true">✓</span></button>').join('')+'</div>'+
+ '<label for="who129">ชื่อ Director</label><input id="who129" maxlength="22" placeholder="ชื่อ Director" autocomplete="nickname">'+skillBoard()+
+ '<div id="directorError129" role="status"></div><div class="nextDock129"><button type="button" id="next129" class="online129 wide129">ถัดไป · เลือกห้อง →</button></div></div>'+
+ '<div id="roomStep129" hidden><div class="directorPreview129"><img id="roomAvatar129" alt="Director ของคุณ"><div><b id="roomName129"></b><small id="roomSkill129"></small></div></div><h2>เลือกห้องแข่งขัน</h2>'+
+ '<button type="button" id="create129" class="gold wide129">สร้างห้องใหม่</button><label for="code129">รหัสห้องเพื่อน</label><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters" autocomplete="off"><button type="button" id="join129" class="online129 wide129">เข้าห้องเพื่อน</button><div id="notice129" role="status"></div><button type="button" id="editDirector129">← แก้ไข Director</button></div></section>'
+ const pick=i=>{
+  avatar=i
+  for(let el of $('avatarGrid129').querySelectorAll('[data-a]')){
+   const selected=+el.dataset.a===i
+   el.classList.toggle('pick129',selected);el.setAttribute('aria-pressed',String(selected))
+  }
+  $('avatar129').src=avatarArt(i)
+  put('selected129','Director '+(i+1)+' · เลือกแล้ว')
+ }
+ $('avatarGrid129').onclick=e=>{let el=e.target.closest('button[data-a]');if(el)pick(+el.dataset.a)}
+ pick(avatar)
  $('code129').value=code.slice(0,6);$('who129').value=saved('sd129name')||''
- for(let el of app.querySelectorAll('[data-a]'))el.onclick=()=>{avatar=+el.dataset.a;for(let e of app.querySelectorAll('[data-a]'))e.classList.toggle('pick129',+e.dataset.a===avatar)}
- for(let op of ['create','join'])$(op+'129').onclick=()=>{unlock45();let name=$('who129').value.trim(),room=$('code129').value.trim().toUpperCase();if(!name)return notice('กรุณาใส่ชื่อ Director');if(op==='join'&&saved('sd129:'+room))return location.assign('/v129?online=1&room='+encodeURIComponent(room));request({op,code:room,name,avatar,profile:readSkills()})}
+ try{const q=JSON.parse(saved('director129'));if(q&&AXES.every(([k])=>Number.isInteger(q[k])&&q[k]>=40&&q[k]<=90)&&AXES.reduce((n,[k])=>n+q[k],0)===390)AXES.forEach(([k])=>$('mp'+k).value=q[k])}catch{}
+ function formData(){
+  const name=$('who129').value.trim(),profile=readSkills()
+  if(!name){put('directorError129','กรุณาใส่ชื่อ Director');$('who129').focus();return null}
+  const v=Object.values(profile)
+  if(v.some(n=>!Number.isInteger(n)||n<40||n>90)||v.reduce((a,b)=>a+b,0)!==390){put('directorError129','กรุณาจัดทักษะให้ครบ 390 แต้ม');return null}
+  return {name,avatar,profile}
+ }
+ $('next129').onclick=()=>{
+  const data=formData();if(!data)return
+  try{localStorage.setItem('sd129avatar',String(avatar));localStorage.setItem('sd129name',data.name);localStorage.setItem('director129',JSON.stringify(data.profile))}catch{}
+  $('roomAvatar129').src=avatarArt(avatar);put('roomName129',data.name);put('roomSkill129',$('mplabel24').textContent+' · 390 แต้ม')
+  $('directorStep129').hidden=true;$('roomStep129').hidden=false;scrollTo(0,0)
+ }
+ $('editDirector129').onclick=()=>{if(busy)return;$('roomStep129').hidden=true;$('directorStep129').hidden=false;put('directorError129','');scrollTo(0,0)}
+ for(let op of ['create','join'])$(op+'129').onclick=()=>{
+  if(busy)return
+  const data=formData();if(!data){$('editDirector129').click();return}
+  let room=$('code129').value.trim().toUpperCase()
+  if(op==='join'&&!/^[A-Z0-9]{6}$/.test(room)){notice('กรุณาใส่รหัสห้อง 6 ตัว');$('code129').focus();return}
+  if(op==='join'&&saved('sd129:'+room))return location.assign('/v129?online=1&room='+encodeURIComponent(room))
+  unlock45();notice(op==='create'?'กำลังสร้างห้อง…':'กำลังเข้าห้อง…')
+  request({op,code:room,...data})
+ }
+ window.mpRadar()
  footer()
 }
 function footer(){
@@ -69,7 +116,7 @@ async function request(b){
   if(!res.ok){if(b.op==='poll'){try{localStorage.removeItem('sd129:'+code)}catch{}ticket='';state=null;setup()}notice(r.error);return}
   if(r.token){
    ticket=r.token
-   try{localStorage.setItem('sd129:'+r.code,ticket);localStorage.setItem('sd129room',r.code);localStorage.setItem('sd129name',r.p[r.me].name);localStorage.setItem('director129',JSON.stringify(r.p[r.me].profile))}catch{}
+   try{localStorage.setItem('sd129:'+r.code,ticket);localStorage.setItem('sd129room',r.code);localStorage.setItem('sd129name',r.p[r.me].name);localStorage.setItem('sd129avatar',String(r.p[r.me].avatar));localStorage.setItem('director129',JSON.stringify(r.p[r.me].profile))}catch{}
    history.replaceState(null,'','/v129?online=1&room='+r.code)
   }
   let diff=r.now-(Date.now()+t)/2
