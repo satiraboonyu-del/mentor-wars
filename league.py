@@ -3,8 +3,17 @@ import sqlite3, secrets, time, random, json, math, threading
 lock=threading.Lock()
 def check(ok,msg='คำสั่งนี้ใช้ไม่ได้ในช่วงนี้'):
     if not ok: raise ValueError(msg)
+axes=('sing','dance','a','runway','p','g')
+def skills(raw):
+    if raw is None:return dict.fromkeys(axes,65)
+    check(isinstance(raw,dict) and set(raw)==set(axes) and
+          all(type(v)==int and 40<=v<=90 for v in raw.values()) and sum(raw.values())==390,
+          'ทักษะต้องอยู่ระหว่าง 40–90 รวม 390 แต้ม')
+    return raw
+def delta(p,k):
+    return p.get('profile',{}).get(k,65)-65
 def player(name,avatar):
-    return dict(name=name,avatar=avatar,stars=[],cash=10000,scores=[],power=0,star=-1,gear=[],points=0,seq=0,key=secrets.token_hex(24))
+    return dict(name=name,profile=skills(None),avatar=avatar,stars=[],cash=10000,scores=[],power=0,star=-1,gear=[],points=0,seq=0,key=secrets.token_hex(24))
 def plan():
     yield 0,'scout',12
     for i in range(12):yield 0,'auction',9
@@ -95,6 +104,10 @@ def wave(s,p):
     width=.17+p['power']*.012
     if k=='runway':
         a,b=p['gear'];speed*=[1.25,.8,.9,1][b];width*=[1.22,.77,1,1][a]
+    if k=='photo':width+=(.15*delta(p,'p')+.07*delta(p,'a'))/200
+    else:
+        width+=.15*delta(p,'runway')/200
+        speed/=1-.005*delta(p,'dance')-.002*delta(p,'sing')
     return speed,width
 def act(s,i,v,t):
     p=s['p'][i];k=s['k'];j=s['j'];age=t-s['start']
@@ -120,7 +133,7 @@ def act(s,i,v,t):
         p['blocked']=t+320
     elif k in ('gravity','pose'):
         goal=15000 if k=='gravity' else 10000
-        earn=(100/3 if k=='gravity' else 25 if s['m']==7 else 30)*max(0,1-abs(age-goal-60)/2500)
+        earn=(100/3 if k=='gravity' else 25 if s['m']==7 else 30)*max(0,1-abs(age-goal-60)/(2500+10*(delta(p,'p')+delta(p,'sing'))))
         p['done']=True
     elif k in ('cue','interview'):
         check(age>=s['mask'])
@@ -128,10 +141,10 @@ def act(s,i,v,t):
             p['hits']+=1
             p['done']=p['hits']==len(s['pattern'])
             earn=(25 if k=='cue' else 10)*(.8/len(s['pattern'])+(.2*(s['end']-t)/(s['end']-s['start']-s['mask']) if p['done'] else 0))
-        else:p['blocked']=t+500
+        else:p['blocked']=t+500-4*delta(p,'g')
     elif k in symbols:
         check(v in range(s['n']))
-        earn=(2 if age<800+p['power']*50 else 1.5) if v==s['target'] else -1
+        earn=(2 if age<800+p['power']*50+4*delta(p,'a') else 1.5) if v==s['target'] else -1
         p['done']=True
     elif k in taps:
         check(t-p['last']>=75)
@@ -166,7 +179,7 @@ def dispatch(path,b,token):
             check(s['i']==-1 and len(s['p'])<3,'ห้องเต็มหรือเริ่มเกมแล้ว')
             name=str(b.get('name','')).strip()[:22]
             check(name and all(p['name']!=name for p in s['p']),'กรุณาใช้ชื่อที่ไม่ซ้ำ')
-            new=player(name,int(b.get('avatar',0))%8);s['p'].append(new);token=new['key']
+            new=player(name,int(b.get('avatar',0))%8);new['profile']=skills(b.get('profile'));s['p'].append(new);token=new['key']
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
@@ -196,7 +209,7 @@ def dispatch(path,b,token):
         out={k:v for k,v in s.items() if k not in ('p','traps','aiBid')}
         out.update(me=me,now=t,error=error,p=[])
         for a,x in enumerate(s['p']):
-            info={k:x[k] for k in ('name','avatar','stars','cash','gear','scores','star','done') if k in x}
+            info={k:x[k] for k in ('name','avatar','profile','stars','cash','gear','scores','star','done') if k in x}
             if a==me:info.update({k:v for k,v in x.items() if k!='key'})
             out['p'].append(info)
         if s['m']==8 and s['k'] in ('third','pair'):

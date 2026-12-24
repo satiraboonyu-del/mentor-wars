@@ -51,3 +51,15 @@ body.league{background:radial-gradient(ellipse at 50% 0,#392345,transparent 68%)
 .league .core129 .wide8{height:100%;width:100%}
 @keyframes third129{to{filter:grayscale(1)}}
 @keyframes dim129{60%{opacity:1}100%{opacity:0}}
+#build129{margin:16px auto;text-align:left;max-width:630px;--pick:#94dfff}
+#build129 .studio24{display:flex;flex-direction:column}
+#build129 .paths24{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#build129 .paths24 button{padding:8px 3px;margin:0;min-width:0;overflow-wrap:anywhere}
+#build129 .paths24 button[aria-pressed=true]{background:#213f76;border-color:#91dcff;color:white}
+#build129 .skills24 input[hidden],#build129 [hidden]{display:none!important}
+#build129 select{min-height:44px;width:100%;min-width:0}
+#build129 .move24 label{min-width:0}
+#build129 .advice24{height:auto;line-height:1.65}
+#radar129{width:min(100%,300px);margin:auto}
+.skills129{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;color:#a9dcff;font-size:14px}
+@media(max-width:500px){#build129 .paths24{grid-template-columns:repeat(2,minmax(0,1fr))}}

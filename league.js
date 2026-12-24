@@ -3,13 +3,13 @@ const url=new URLSearchParams(location.search)
 if(!url.has('online')){
  if(G.stage!=='setup'){
   const a=document.createElement('button')
-  a.textContent='Multiplayer 1–8';a.onclick=()=>location.assign('/v129?online=1')
+  a.className='online129';a.textContent='Multiplayer 1–8';a.onclick=()=>location.assign('/v129?online=1')
   document.querySelector('header')?.appendChild(a)
  }
  return
 }
 const titles=['STAR DISCOVERY','ICONIC SHOT','RULE THE RUNWAY','SELL THE STORY','THE SPOTLIGHT','BEYOND LIMITS','CHEMISTRY IN ACTION','STELLAR RUNWAY','THE GRAND FINALE']
-const instructions=['','จับจังหวะชัตเตอร์ในช่องเขียว 5 ภาพ ยิ่งใกล้กลางยิ่งดี','เดิน 10 จังหวะ แล้วหยุดเวลาให้ใกล้ 10 วินาที','จำลูกศร 4 • 6 • 8 • 10 ตัว แล้วกดตามลำดับ ผิดพักครึ่งวินาที','จับเวลา 15 วินาที 3 ครั้ง เวลาจะหายหลัง 4 วินาที','ดวลจังหวะ 5 รอบ แล้วกดรัว 2 รอบ','หา 💙 เท่านั้น ถ้าไม่มีให้รอ จากนั้นยิงเวทตอนปลอดภัย','เลือกชุดและรองเท้า เดิน 15 จังหวะ แล้วโพสให้ตรง 10 วินาที','สัมภาษณ์ • เก็บดาวบนบัลลังก์ • โชว์ 7 ซีน เก็บ 60% สุดท้าย']
+const instructions=['','จับจังหวะชัตเตอร์ในช่องเขียว 5 ภาพ ยิ่งใกล้กลางยิ่งดี','เดิน 10 จังหวะ แล้วหยุดเวลาให้ใกล้ 10 วินาที','จำลูกศร 4 • 6 • 8 • 10 ตัว แล้วกดตามลำดับ กดผิดจะพักชั่วครู่','จับเวลา 15 วินาที 3 ครั้ง เวลาจะหายหลัง 4 วินาที','ดวลจังหวะ 5 รอบ แล้วกดรัว 2 รอบ','หา 💙 เท่านั้น ถ้าไม่มีให้รอ จากนั้นยิงเวทตอนปลอดภัย','เลือกชุดและรองเท้า เดิน 15 จังหวะ แล้วโพสให้ตรง 10 วินาที','สัมภาษณ์ • เก็บดาวบนบัลลังก์ • โชว์ 7 ซีน เก็บ 60% สุดท้าย']
 const palette=['#8edbff','#ff9dd6','#ffdc86'],arrows=['↑','→','↓','←'],icon=['💎','✨','💜','💛','🔥','🌙','❤️','🌟']
 const formats={flower:'ให้ดอกไม้',hug:'กอด',kiss:'สารภาพรัก',throne:'THE THRONE',photo:'กดชัตเตอร์',walk:'ก้าว',runway:'เดินแบบ',battle:'ดวลท่าโพส',spot:'เก็บจังหวะ',cue:'SELL THE STORY',interview:'TOP 3 INTERVIEW'}
 const cash=n=>n.toLocaleString('en-US'),image=id=>'<img alt="" src="'+portrait({pic:id})+'">',face=id=>'<img alt="" src="'+avatarArt(id)+'">',btn=(label,v=0,c='gold wide129')=>'<button class="'+c+'" data-v="'+v+'">'+label+'</button>'
@@ -21,11 +21,30 @@ app.hidden=false;frame.hidden=true
 for(let id of ['bar8','menu7','back7','saved'])if($(id))$(id).style.display='none'
 $('status').textContent='ONLINE · 1–8'
 app.setAttribute('data-verbatim','')
+function readSkills(){return Object.fromEntries(AXES.map(([k])=>[k,+$('mp'+k).value]))}
+function skillBoard(){
+ const raw=board24('mp')
+ return '<section id="build129">'+raw.slice(0,raw.indexOf('</section>')+10).replace('MENTOR　 /　 01','DIRECTOR　 /　 ONLINE').replace('เลือกสายเมนเทอร์','สร้างทักษะ Director').replaceAll('การนำเสนอ','สมาธิ').replace('ชัตเตอร์แรง','จับเวลาแม่น')+
+ '<div hidden id="mpeffects"></div><div id="radar129"></div></div></section>'
+}
+window.mpRadar=()=>{
+ paint24('mp')
+ const q=readSkills(),v=Object.values(q),sum=v.reduce((a,b)=>a+b,0)
+ put('mpSum',sum+' / 390 แต้ม')
+ const pt=(i,r)=>[158+Math.sin(i*Math.PI/3)*r,131-Math.cos(i*Math.PI/3)*r]
+ const poly=a=>a.map((n,i)=>pt(i,n).join(',')).join(' ')
+ $('radar129').innerHTML='<svg viewBox="0 0 316 270" role="img" aria-label="ทักษะ Director"><g fill="none" stroke="#69557b">'+[30,60,90].map(r=>'<polygon points="'+poly(v.map(()=>r))+'"/>').join('')+'</g><polygon points="'+poly(v)+'" fill="#71caff44" stroke="#91dcff" stroke-width="2"/>'+AXES.map(([k,n],i)=>{const [x,y]=pt(i,114);return '<text x="'+x+'" y="'+y+'" text-anchor="middle" fill="#fff" font-size="13">'+(k==='g'?'สมาธิ':n)+'<tspan x="'+x+'" dy="16" fill="#95dfff">'+q[k]+'</tspan></text>'}).join('')+'</svg>'
+ const signed=x=>(x>0?'+':'')+Number(x.toFixed(2))
+ const e=skills24(q)
+ $('mpadvice24').textContent='เทียบกับค่า 65 · ช่องถ่ายแบบ '+signed(e.width)+' จุด · ช่องเดินแบบ '+signed(e.stride)+' จุด · ความเร็วเข็มเดิน '+signed((e.pace-1)*100)+'% · เวลาพักเมื่อกดลูกศรผิด '+(500-4*(q.g-65))+' มิลลิวินาที · ช่วงจับเวลา '+(2500+10*(q.p+q.sing-130))+' มิลลิวินาที · เวลารับคะแนนเต็มหัวใจและดาว '+signed(4*(q.a-65))+' มิลลิวินาที'
+}
 function setup(){
- app.innerHTML='<section class="box129"><small>✦　STAR DYNASTY　 /　 V129</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · เล่นพร้อมกันทั้ง 8 Mission</p><div class="grid129 four129">'+Array.from({length:8},(_,i)=>'<button class="mini129 '+(!i?'pick129':'')+'" aria-label="Director '+(i+1)+'" data-a="'+i+'">'+face(i)+'</button>').join('')+'</div><input id="who129" maxlength="22" placeholder="ชื่อ Director" autocomplete="nickname"><button id="create129" class="gold wide129">สร้างห้องใหม่</button><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters"><button id="join129" class="wide129">เข้าห้องเพื่อน</button><div id="notice129"></div><small>แข่งแบบค่ายต่อค่าย · ประมูล 4 ดาวรุ่งต่อค่าย · ส่งตัวแทนลุยแต่ละภารกิจ · M01–07 รวม 40% + M08 อีก 60%</small></section>'
+ app.innerHTML='<section class="box129"><small>✦　STAR DYNASTY　 /　 V129</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · เล่นพร้อมกันทั้ง 8 Mission</p><div class="grid129 four129">'+Array.from({length:8},(_,i)=>'<button class="mini129 '+(!i?'pick129':'')+'" aria-label="Director '+(i+1)+'" data-a="'+i+'">'+face(i)+'</button>').join('')+'</div><input id="who129" maxlength="22" placeholder="ชื่อ Director" autocomplete="nickname">'+skillBoard()+'<button id="create129" class="gold wide129">สร้างห้องใหม่</button><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters"><button id="join129" class="wide129">เข้าห้องเพื่อน</button><div id="notice129"></div><small>แข่งแบบค่ายต่อค่าย · ประมูล 4 ดาวรุ่งต่อค่าย · ส่งตัวแทนลุยแต่ละภารกิจ · M01–07 รวม 40% + M08 อีก 60%</small></section>'
+ try{const q=JSON.parse(saved('director129'));if(q&&AXES.every(([k])=>Number.isInteger(q[k])&&q[k]>=40&&q[k]<=90)&&AXES.reduce((n,[k])=>n+q[k],0)===390)AXES.forEach(([k])=>$('mp'+k).value=q[k])}catch{}
+ window.mpRadar()
  $('code129').value=code.slice(0,6);$('who129').value=saved('sd129name')||''
  for(let el of app.querySelectorAll('[data-a]'))el.onclick=()=>{avatar=+el.dataset.a;for(let e of app.querySelectorAll('[data-a]'))e.classList.toggle('pick129',+e.dataset.a===avatar)}
- for(let op of ['create','join'])$(op+'129').onclick=()=>{unlock45();let name=$('who129').value.trim(),room=$('code129').value.trim().toUpperCase();if(!name)return notice('กรุณาใส่ชื่อ Director');if(op==='join'&&saved('sd129:'+room))return location.assign('/v129?online=1&room='+encodeURIComponent(room));request({op,code:room,name,avatar})}
+ for(let op of ['create','join'])$(op+'129').onclick=()=>{unlock45();let name=$('who129').value.trim(),room=$('code129').value.trim().toUpperCase();if(!name)return notice('กรุณาใส่ชื่อ Director');if(op==='join'&&saved('sd129:'+room))return location.assign('/v129?online=1&room='+encodeURIComponent(room));request({op,code:room,name,avatar,profile:readSkills()})}
  footer()
 }
 function footer(){
@@ -50,7 +69,7 @@ async function request(b){
   if(!res.ok){if(b.op==='poll'){try{localStorage.removeItem('sd129:'+code)}catch{}ticket='';state=null;setup()}notice(r.error);return}
   if(r.token){
    ticket=r.token
-   try{localStorage.setItem('sd129:'+r.code,ticket);localStorage.setItem('sd129room',r.code);localStorage.setItem('sd129name',r.p[r.me].name)}catch{}
+   try{localStorage.setItem('sd129:'+r.code,ticket);localStorage.setItem('sd129room',r.code);localStorage.setItem('sd129name',r.p[r.me].name);localStorage.setItem('director129',JSON.stringify(r.p[r.me].profile))}catch{}
    history.replaceState(null,'','/v129?online=1&room='+r.code)
   }
   let diff=r.now-(Date.now()+t)/2
@@ -111,7 +130,7 @@ function ring(inner,labels,vals){
 function task(){
  let s=state,{k,m,j}=s,p=s.p[s.me]
  const card=(i,sub='')=>image(i)+names[i]+'<small>'+sub+'</small>'
- if(k==='lobby')return '<h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่มซีซัน')
+ if(k==='lobby')return '<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่มซีซัน')
  if(k==='scout')return '<p>ประมูลตามลำดับนี้ · คนละ 10,000 G · ครบค่ายละ 4 คน</p><div class="grid129 four129">'+s.deck.map(i=>'<div class="mini129">'+card(i)+'</div>').join('')+'</div>'
  if(k==='auction')return stage(image(s.lot),names[s.lot]+' · '+(j+1)+'/12')+'<h2 id="price129"></h2><div id="bid129">'+[100,500,1000].map(v=>btn('+'+cash(v),v,'gold')).join('')+'</div><p>งบ '+cash(p.cash)+' G · '+p.stars.map(i=>names[i]).join(' / ')+'</p><small>บิดช่วง 3 วินาทีสุดท้าย ต่อเวลาเป็น 4 วินาที</small>'
  if(k==='academy')return '<h2>'+(m===7?'EXCLUSIVE COACHING':'STAR ACADEMY')+'</h2><p>เลือกตัวแทน 1 คน · ✦ เพิ่มพื้นที่สีเขียวหรือเวลารับคะแนนเต็มในเกมหัวใจ</p><div class="grid129 four129">'+p.stars.map(i=>btn(card(i,'✦'.repeat(1+(i*7+m*3)%4)),i,'mini129')).join('')+'</div><p>'+instructions[m]+'</p>'
@@ -190,7 +209,7 @@ function animate(){
  if(hidden&&$('watch129')){put('watch129',t<4000?(t/1000).toFixed(2):'✦');$('watch129').style.opacity=t<4000?Math.min(1,(4000-t)/1000):1}
  if(s.pattern?.length){
   let show=t<s.mask,index=Math.floor(t/s.mask*s.pattern.length),light=show?s.pattern[index]:-1
-  put('prompt129',show?'จำทิศที่สว่างทีละตัว':'กดตามลำดับ · ผิดพัก 0.5 วินาที')
+  put('prompt129',show?'จำทิศที่สว่างทีละตัว':'กดตามลำดับ · กดผิดจะพักชั่วครู่')
   put('dots129',s.pattern.map((_,i)=>i<p.hits?'●':i===index&&show?'✦':'○').join(' '))
   for(let i=0;i<4;i++){
    let a=$('pad129'+i);a.disabled=show||p.done||now()<p.blocked

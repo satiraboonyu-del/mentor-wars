@@ -553,6 +553,8 @@ def dispatch(path,method,body=None,token=''):
         drive(s);bump(s);return view(s,i)
 
 MOBILE129='''<style>
+body button.online129{background:linear-gradient(115deg,#10458c,#5634a5)!important;border:1px solid #94deff!important;color:#fff!important;box-shadow:0 4px 18px #466cff38}
+body button.online129:hover{filter:brightness(1.2)}
 button,[role=button]{touch-action:manipulation}
 #liveRail{transition:width .2s linear}
 @media(max-width:760px){
@@ -574,7 +576,7 @@ button,[role=button]{touch-action:manipulation}
 def full129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    button='<button class="gold" onclick="location.assign(\'/v129?online=1\')">✦ Multiplayer · Mission 1–8</button>'
+    button='<button class="online129" onclick="location.assign(\'/v129?online=1\')">✦ Multiplayer · Mission 1–8</button>'
     doc=doc.replace('V128 TEST MODE','V129 • FULL MULTIPLAYER').replace(trial,button+trial,1)
     doc=doc.replace('return {academy,start,stop,hit,poster:', 'return {pic,academy,start,stop,hit,poster:').replace('fire,tap,judges,preview,guide}', 'fire,tap,judges,preview,guide,art,prop,runway116,art8}')
     doc=doc.replace('avatars20();if(G.stage', 'avatars20();if(new URLSearchParams(location.search).has("online")){}else if(G.stage')
@@ -586,7 +588,7 @@ def full129():
 def entry129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    rooms='''<button class="gold" onclick="location.assign('/v129?online=1')">V129 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
+    rooms='''<button class="online129" onclick="location.assign('/v129?online=1')">V129 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
     return gzip.compress(doc.replace(trial,rooms+trial,1).replace('<header>',MOBILE129+'<header>',1).encode(),2)
 
 @functools.lru_cache(maxsize=1)
