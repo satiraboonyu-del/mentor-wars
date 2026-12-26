@@ -85,7 +85,7 @@ def bid(s,i,v,now):
     if s['end']-now<=3000:s['end']=now+4000
 def tick(s,now):
     k=s['k']
-    if k in ('end','lobby'):return
+    if k in ('end','lobby','native128'):return
     if k=='auction' and s['p'][-1].get('bot') and now>=s['start']+3500 and s['leader']!=2:
         p=s['p'][2]
         if len(p['stars'])<4 and s['price']<min(s['aiBid'],p['cash']) and now<s['end']:bid(s,2,s['price']+100,now)
@@ -233,8 +233,11 @@ def recruit_tick(s,t):
         s.pop('picked',None)
     elif not due and not all(p['done'] for p in ps):return
     if k=='confirm':
-        s['i']=12
-        return enter(s,t)
+        if not s.get('useNative'):
+            s['i']=12
+            return enter(s,t)
+        s.update(k='native128',i=10000,end=0,start=t,m=1)
+        return
     if k=='scout':random.shuffle(s['deck'])
     waiting=[i for i,x in enumerate(ps) if len(x['stars'])<4]
     if k!='fill' and len(waiting)>1 and s['j']+1<len(s['deck']):return phase(s,'auction',t,15)
@@ -249,7 +252,7 @@ def dispatch(path,b,token):
     with lock,closing(sqlite3.connect(str(path),timeout=8)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129 (code TEXT PRIMARY KEY, state TEXT, updated INTEGER)')
         t=int(time.time()*1000)
-        check(op in ('create','join','start','poll','play'))
+        check(op in ('create','join','start','poll','play','score128'))
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129_entry (entry TEXT PRIMARY KEY, op TEXT, code TEXT, token TEXT, created INTEGER)')
         entry=b.get('entry','')
         check(not entry or isinstance(entry,str) and re.fullmatch(r'[A-Za-z0-9_-]{24,100}',entry),'รหัสคำขอไม่ถูกต้อง')
@@ -260,11 +263,11 @@ def dispatch(path,b,token):
             row=db.execute('SELECT state FROM dynasty129 WHERE code=?',(code,)).fetchone()
             check(row,'ไม่พบห้อง');s=json.loads(row[0])
         elif op=='create':
-            db.execute('DELETE FROM dynasty129_entry WHERE created<?',(t-604800000,))
-            db.execute('DELETE FROM dynasty129 WHERE updated<?',(t-604800000,))
+
+
             code=secrets.token_hex(3).upper()
             while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(code,)).fetchone():code=secrets.token_hex(3).upper()
-            s=dict(code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
+            s=dict(useNative=b.get("useNative") is True,code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
         else:
             row=db.execute('SELECT state FROM dynasty129 WHERE code=?',(code,)).fetchone()
             check(row,'ไม่พบห้อง');s=json.loads(row[0])
@@ -277,6 +280,16 @@ def dispatch(path,b,token):
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
+        if op=='score128':
+            check(s['k']=='native128')
+            vals=b.get('scores',{});check(isinstance(vals,dict))
+            for j,v in vals.items():
+                check(j in list('12345678') and type(v) in (float,int) and 0<=v<=1000000)
+            before=json.dumps(p,sort_keys=True)
+            p.setdefault('nativeScores',{}).update(vals)
+            p['mission']=max(p.get('mission',1),min(8,int(b.get('mission',1))))
+            if before!=json.dumps(p,sort_keys=True):db.execute('UPDATE dynasty129 SET state=?,updated=? WHERE code=?',(json.dumps(s),t,code))
+            return dict(players=[dict(name=x['name'],color=i,mission=x.get('mission',1),scores=x.get('nativeScores',{})) for i,x in enumerate(s['p']) if not x.get('bot')])
         old=s['i'],s.get('price'),len(s.get('feed',[]))
         if s['i'] < -1:recruit_tick(s,t)
         else:tick(s,t)

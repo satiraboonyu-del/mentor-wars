@@ -3,10 +3,12 @@ from unittest.mock import patch
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 import league
 class Recruitment(unittest.TestCase):
- def test_all(self):
+ def test_all(self):self.run_mode(False)
+ def test_native(self):self.run_mode(True)
+ def run_mode(self,native):
   with tempfile.TemporaryDirectory() as d,patch.object(league.time,'time',return_value=1800000000) as clock:
    path=d+'/db'
-   h=league.dispatch(path,dict(op='create',name='host'),'')
+   h=league.dispatch(path,dict(op='create',name='host',useNative=native),'')
    code=h['code'];tokens=[h['token']]+[league.dispatch(path,dict(op='join',name=n,code=code),'')['token'] for n in ['B','C']]
    seq=[0]*3
    def call(seat,op='poll',**fields):return league.dispatch(path,dict(op=op,code=code,**fields),tokens[seat])
@@ -41,5 +43,12 @@ class Recruitment(unittest.TestCase):
    self.assertEqual(state['k'],'confirm')
    self.assertEqual(len({x for p in state['p'] for x in p['stars']}),12)
    for i in range(3):play(i,'ready')
-   self.assertEqual(state['k'],'academy')
+   if native:
+    self.assertEqual(state['k'],'native128')
+    for m in range(1,9):
+     for seat in range(3):
+      a=call(seat,'score128',scores={str(m):m+seat},mission=m)
+    self.assertEqual([x['scores']['8'] for x in a['players']],[8,9,10])
+    self.assertEqual(call(2)['k'],'native128')
+   else:self.assertEqual(state['k'],'academy')
 if __name__=='__main__':unittest.main()

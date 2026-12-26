@@ -580,7 +580,10 @@ def full129():
     doc=doc.replace('V128 TEST MODE','V129 • FULL MULTIPLAYER').replace(trial,button+trial,1)
     doc=doc.replace('return {academy,start,stop,hit,poster:', 'return {pic,academy,start,stop,hit,poster:').replace('fire,tap,judges,preview,guide}', 'fire,tap,judges,preview,guide,art,prop,runway116,art8}')
     doc=doc.replace('avatars20();if(G.stage', 'avatars20();if(new URLSearchParams(location.search).has("online")){}else if(G.stage')
-    script=(ROOT/'league.js').read_text()
+    doc=doc.replace("const KEY='mw-trial67'", "const KEY=new URLSearchParams(location.search).has('trial128')?'sd128-preview':'mw-trial67'")
+    doc=doc.replace("localStorage.setItem(KEY,JSON.stringify(G))","localStorage.setItem(window.roomKey128||KEY,JSON.stringify(G))")
+    doc=doc.replace("if(new URLSearchParams(location.search).has(\"online\")){}", "if(new URLSearchParams(location.search).has(\"online\")||new URLSearchParams(location.search).has(\"trial128\")){}")
+    script=(ROOT/'native.js').read_text()+'\n'+(ROOT/'league.js').read_text()
     doc=doc.replace('<header>',MOBILE129+'<style>'+(ROOT/'league.css').read_text()+'</style><header>',1)
     return gzip.compress(doc.replace('</script></html>','</script><script>'+script+'</script></html>').encode(),2)
 
@@ -906,6 +909,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,TypeError,IndexError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
     def do_GET(self):
         u=urlparse(self.path)
+        if u.path=='/':self.send_response(302);self.send_header('Location','/v129');self.end_headers();return
         if u.path in ('/v129','/v129/','/v128','/v128/','/rooms','/rooms/'):
             d=full129() if u.path.startswith('/v129') else rooms129() if u.path.startswith('/rooms') else entry129()
             self.send_response(200)
