@@ -118,7 +118,10 @@ def act(s,i,v,t):
     if k=='auction':return bid(s,i,v,t)
     if k=='academy':
         check(v in p['stars'])
-        p.update(star=v,power=1+((v*7+s['m']*3)%4),done=True);return
+        stats=s['pool'][str(v)]['s']
+        axis=[4,3,2,5,1,2,3][s['m']-1]
+        value=stats[axis]+delta(p,axes[axis])*.25
+        p.update(star=v,power=1+sum(value>=n for n in (50,60,70)),done=True);return
     if k in ('dress','shoe'):
         g=int(k=='shoe')
         check(v in range(4) and all(x['gear'][g:g+1]!=[v] for x in s['p']),'มีคนเลือกแล้ว')
@@ -252,7 +255,7 @@ def dispatch(path,b,token):
     with lock,closing(sqlite3.connect(str(path),timeout=8)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129 (code TEXT PRIMARY KEY, state TEXT, updated INTEGER)')
         t=int(time.time()*1000)
-        check(op in ('create','join','start','poll','play','score128'))
+        check(op in ('create','join','start','poll','play','score128','replay'))
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129_entry (entry TEXT PRIMARY KEY, op TEXT, code TEXT, token TEXT, created INTEGER)')
         entry=b.get('entry','')
         check(not entry or isinstance(entry,str) and re.fullmatch(r'[A-Za-z0-9_-]{24,100}',entry),'รหัสคำขอไม่ถูกต้อง')
@@ -280,6 +283,26 @@ def dispatch(path,b,token):
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
+        if op=='replay':
+            check(s['i']>=13 and len(s['p'])==3 and all(len(x['stars'])==4 for x in s['p']),'ต้องจัดค่ายครบก่อน')
+            db.execute('CREATE TABLE IF NOT EXISTS replay2 (source TEXT PRIMARY KEY, dest TEXT UNIQUE)')
+            found=db.execute('SELECT dest FROM replay2 WHERE source=?',(code,)).fetchone()
+            if not found:
+                check(me==0,'รอเจ้าของห้องสร้างสำเนาก่อน')
+                dest=secrets.token_hex(3).upper()
+                while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(dest,)).fetchone():dest=secrets.token_hex(3).upper()
+                new=dict(code=dest,useNative=False,replayLobby=True,k='lobby',i=-1,m=0,start=0,end=0,p=[],deck=s['deck'],pool=s['pool'],traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
+                for x in s['p']:
+                    y=player(x['name'],x['avatar'])
+                    for key in ('profile','stars','cash','seen','fav','bot'):
+                        if key in x:y[key]=x[key]
+                    new['p'].append(y)
+                db.execute('INSERT INTO dynasty129 VALUES (?,?,?)',(dest,json.dumps(new),t))
+                db.execute('INSERT INTO replay2 VALUES (?,?)',(code,dest))
+            else:
+                dest=found[0]
+                new=json.loads(db.execute('SELECT state FROM dynasty129 WHERE code=?',(dest,)).fetchone()[0])
+            return dict(code=dest,token=new['p'][me]['key'])
         if op=='score128':
             check(s['k']=='native128')
             vals=b.get('scores',{});check(isinstance(vals,dict))
@@ -297,7 +320,10 @@ def dispatch(path,b,token):
         if op=='start' and s['i']==-1:
             check(me==0 and len(s['p'])>=2,'รอผู้เล่นอย่างน้อย 2 คน')
             if len(s['p'])==2:s['p'].append(dict(player('AI • Nova',7),bot=True))
-            recruit(s,t)
+            if s.pop('replayLobby',False):
+                s['i']=12
+                enter(s,t)
+            else:recruit(s,t)
         def event_time(x,cap):
             # Client event age is bounded by the server clock; late network packets
             # cannot extend the visible game deadline or travel back to another stage.

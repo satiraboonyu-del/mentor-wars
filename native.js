@@ -9,7 +9,7 @@ if(!qs.has('online')){
  const nav=document.createElement('section')
  nav.className='panel';nav.style='max-width:920px;margin:20px auto;text-align:center'
  nav.innerHTML='<h2>ทดสอบ Mission · V128</h2>'+Array.from({length:8},(_,i)=>'<button data-test="'+(i+1)+'">M0'+(i+1)+'</button>').join(' ')
- nav.onclick=e=>{if(e.target.dataset.test)location.assign('/v129?trial128='+e.target.dataset.test)}
+ nav.onclick=e=>{if(e.target.dataset.test)location.assign('/v2?trial128='+e.target.dataset.test)}
  if(G.stage==='setup')app.append(nav)
  return
 }

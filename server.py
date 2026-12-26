@@ -576,8 +576,8 @@ button,[role=button]{touch-action:manipulation}
 def full129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    button='<button class="online129" onclick="location.assign(\'/v129?online=1\')">✦ Multiplayer · Mission 1–8</button>'
-    doc=doc.replace('V128 TEST MODE','V129 • FULL MULTIPLAYER').replace(trial,button+trial,1)
+    button='<button class="online129" onclick="location.assign(\'/v2?online=1\')">✦ Multiplayer · Mission 1–8</button>'
+    doc=doc.replace('V128 TEST MODE','V.2 • MULTIPLAYER').replace(trial,button+trial,1)
     doc=doc.replace('return {academy,start,stop,hit,poster:', 'return {pic,academy,start,stop,hit,poster:').replace('fire,tap,judges,preview,guide}', 'fire,tap,judges,preview,guide,art,prop,runway116,art8}')
     doc=doc.replace('avatars20();if(G.stage', 'avatars20();if(new URLSearchParams(location.search).has("online")){}else if(G.stage')
     doc=doc.replace("const KEY='mw-trial67'", "const KEY=new URLSearchParams(location.search).has('trial128')?'sd128-preview':'mw-trial67'")
@@ -591,7 +591,7 @@ def full129():
 def entry129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    rooms='''<button class="online129" onclick="location.assign('/v129?online=1')">V129 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
+    rooms='''<button class="online129" onclick="location.assign('/v2?online=1')">V.2 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
     return gzip.compress(doc.replace(trial,rooms+trial,1).replace('<header>',MOBILE129+'<header>',1).encode(),2)
 
 @functools.lru_cache(maxsize=1)
@@ -909,9 +909,9 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError,KeyError,TypeError,IndexError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
     def do_GET(self):
         u=urlparse(self.path)
-        if u.path=='/':self.send_response(302);self.send_header('Location','/v129');self.end_headers();return
-        if u.path in ('/v129','/v129/','/v128','/v128/','/rooms','/rooms/'):
-            d=full129() if u.path.startswith('/v129') else rooms129() if u.path.startswith('/rooms') else entry129()
+        if u.path=='/':self.send_response(302);self.send_header('Location','/v2');self.end_headers();return
+        if u.path in ('/v2','/v2/','/v129','/v129/','/v128','/v128/','/rooms','/rooms/'):
+            d=full129() if u.path.startswith(('/v129','/v2')) else rooms129() if u.path.startswith('/rooms') else entry129()
             self.send_response(200)
             self.send_header('Content-Type','text/html; charset=utf-8')
             self.send_header('Content-Encoding','gzip')

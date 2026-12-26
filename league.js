@@ -3,7 +3,7 @@ const url=new URLSearchParams(location.search)
 if(!url.has('online')){
  if(G.stage!=='setup'){
   const a=document.createElement('button')
-  a.className='online129';a.textContent='Multiplayer 1–8';a.onclick=()=>location.assign('/v129?online=1')
+  a.className='online129';a.textContent='Multiplayer 1–8';a.onclick=()=>location.assign('/v2?online=1')
   document.querySelector('header')?.appendChild(a)
  }
  return
@@ -59,14 +59,14 @@ window.mpRadar=()=>{
  $('mpadvice24').textContent='เทียบกับค่า 65 · ช่องถ่ายแบบ '+signed(e.width)+' จุด · ช่องเดินแบบ '+signed(e.stride)+' จุด · ความเร็วเข็มเดิน '+signed((e.pace-1)*100)+'% · เวลาพักเมื่อกดลูกศรผิด '+(500-4*(q.g-65))+' มิลลิวินาที · ช่วงจับเวลา '+(2500+10*(q.p+q.sing-130))+' มิลลิวินาที · เวลารับคะแนนเต็มหัวใจและดาว '+signed(4*(q.a-65))+' มิลลิวินาที'
 }
 function setup(){
- app.innerHTML='<section class="box129"><small>✦ STAR DYNASTY / V129</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · ประมูลร่วมกัน จากนั้นเล่น V128 แยกค่ายกับ AI และเทียบคะแนนในห้อง</p>'+
+ app.innerHTML='<section class="box129"><small>✦ STAR DYNASTY / V.2</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · ประมูลร่วมกัน แข่งพร้อมกัน 8 Mission · คะแนนสะสม 40% + รอบชิง 60%</p>'+
  connHtml+'<div id="directorStep129">'+
  '<h2>เลือก Director ของคุณ</h2><div class="directorPreview129"><img id="avatar129" alt="Director ที่เลือก"><div><b id="selected129"></b><small>แตะรูปด้านล่างเพื่อเปลี่ยนตัวละคร</small></div></div>'+
  '<div class="grid129 four129" id="avatarGrid129">'+Array.from({length:8},(_,i)=>'<button type="button" class="mini129 avatar129" aria-label="Director '+(i+1)+'" aria-pressed="false" data-a="'+i+'">'+face(i)+'<span class="portraitLabel129">Director '+(i+1)+'</span><span class="avatarCheck129" aria-hidden="true">✓</span></button>').join('')+'</div>'+
  '<label for="who129">ชื่อ Director</label><input id="who129" maxlength="22" placeholder="ชื่อ Director" autocomplete="nickname">'+skillBoard()+
  '<div id="directorError129" role="status"></div><div class="nextDock129"><button type="button" id="next129" class="online129 wide129">ถัดไป · เลือกห้อง →</button></div></div>'+
  '<div id="roomStep129" hidden><div class="directorPreview129"><img id="roomAvatar129" alt="Director ของคุณ"><div><b id="roomName129"></b><small id="roomSkill129"></small></div></div><h2>เลือกห้องแข่งขัน</h2>'+
- '<label><input type="checkbox" id="nativeChoice" style="width:auto;min-height:18px" checked> ใช้ V128 แยกค่ายและเทียบคะแนน · ปิดเพื่อเล่นพร้อมกันแบบ V129</label><button type="button" id="create129" class="gold wide129">สร้างห้องใหม่</button><label for="code129">รหัสห้องเพื่อน</label><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters" autocomplete="off"><button type="button" id="join129" class="online129 wide129">เข้าห้องเพื่อน</button><div id="notice129" role="status"></div><button type="button" id="editDirector129">← แก้ไข Director</button></div></section>'
+ '<label><input type="checkbox" id="nativeChoice" style="width:auto;min-height:18px"> โหมดเสริม V128 · หลังประมูลแยกเล่นกับ AI แล้วเทียบคะแนน</label><button type="button" id="create129" class="gold wide129">สร้างห้องใหม่</button><label for="code129">รหัสห้องเพื่อน</label><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters" autocomplete="off"><button type="button" id="join129" class="online129 wide129">เข้าห้องเพื่อน</button><div id="notice129" role="status"></div><button type="button" id="editDirector129">← แก้ไข Director</button></div></section>'
  const pick=i=>{
   avatar=i
   for(let el of $('avatarGrid129').querySelectorAll('[data-a]')){
@@ -99,7 +99,7 @@ function setup(){
   const data=formData();if(!data){$('editDirector129').click();return}
   let room=$('code129').value.trim().toUpperCase()
   if(op==='join'&&!/^[A-Z0-9]{6}$/.test(room)){notice('กรุณาใส่รหัสห้อง 6 ตัว');$('code129').focus();return}
-  if(op==='join'&&(session('sd129:'+room)||(!invite&&saved('sd129:'+room))))return location.assign('/v129?online=1&room='+encodeURIComponent(room))
+  if(op==='join'&&(session('sd129:'+room)||(!invite&&saved('sd129:'+room))))return location.assign('/v2?online=1&room='+encodeURIComponent(room))
   soundSafe(unlock45);notice(op==='create'?'กำลังสร้างห้อง…':'กำลังเข้าห้อง…')
   entryAttempt={op,code:room,...data,entry:entryId(),useNative:!!$('nativeChoice')?.checked}
   session('sd129entry',JSON.stringify(entryAttempt))
@@ -113,9 +113,26 @@ function footer(){
  el.innerHTML='<button id="return129">← หน้าหลัก / ทดลอง</button>'
  let last=saved('sd129room')
  if(!state&&last&&(session('sd129:'+last)||saved('sd129:'+last)))el.innerHTML+='<button id="resume129">กลับห้อง '+esc(last)+'</button>'
+ if(state?.i>=13){
+  const replay=document.createElement('button')
+  replay.textContent=state.me===0?'เปิดห้องสำเนา · เริ่ม Mission 1 ใหม่':'ตามเจ้าของห้องไปยังสำเนา Mission 1'
+  replay.onclick=async()=>{
+   replay.disabled=true
+   try{
+    const res=await fetch('/api/v129',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ticket},body:JSON.stringify({code:state.code,op:'replay'})})
+    const x=await res.json()
+    if(!res.ok||!x.token)throw Error(x.error||'เปิดสำเนาไม่ได้')
+    session('sd129:'+x.code,x.token)
+    if(!saved('sd129:'+x.code))save('sd129:'+x.code,x.token)
+    save('sd129room',x.code)
+    location.assign('/v2?online=1&room='+x.code)
+   }catch(e){notice(e.message);replay.disabled=false}
+  }
+  el.appendChild(replay)
+ }
  app.appendChild(el)
- $('return129').onclick=()=>{session('sd129entry',null);location.assign('/v129')}
- if($('resume129'))$('resume129').onclick=()=>location.assign('/v129?online=1&room='+encodeURIComponent(last))
+ $('return129').onclick=()=>{session('sd129entry',null);location.assign('/v2')}
+ if($('resume129'))$('resume129').onclick=()=>location.assign('/v2?online=1&room='+encodeURIComponent(last))
 }
 function notice(t){if($('notice129'))$('notice129').textContent=t}
 function entryControls(){
@@ -180,7 +197,7 @@ async function request(b){
   if(r.token){
    ticket=r.token;entryAttempt=null;session('sd129entry',null);session('sd129:'+r.code,ticket)
    if(!invite||!saved('sd129:'+r.code))save('sd129:'+r.code,ticket);save('sd129room',r.code);save('sd129name',r.p[r.me].name);save('sd129avatar',String(r.p[r.me].avatar));save('director129',JSON.stringify(r.p[r.me].profile))
-   try{history.replaceState(null,'','/v129?online=1&room='+r.code)}catch{}
+   try{history.replaceState(null,'','/v2?online=1&room='+r.code)}catch{}
   }
   let received=Date.now(),diff=r.now-(received+t)/2
   if(!state)offset=diff
@@ -347,10 +364,15 @@ function recruitRefresh(s){
 function task(){
  let s=state,{k,m,j}=s,p=s.p[s.me]
  const card=(i,sub='')=>image(i)+names[i]+'<small>'+sub+'</small>'
- if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':'<p>V129 · แข่งพร้อมกัน</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่มซีซัน')
+ if(k==='lobby'&&s.replayLobby)return '<h2>MISSION 01 · ICONIC SHOT</h2><p>ค่ายเดิม · เริ่มคะแนนใหม่ · ห้อง '+s.code+'</p><p>ให้เพื่อนเปิดสำเนาจากห้องเดิมก่อนเริ่ม</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่ม')
+ if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':'<p>V.2 · แข่งพร้อมกัน</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่มซีซัน')
  if(k==='scout')return '<p>ประมูลตามลำดับนี้ · คนละ 10,000 G · ครบค่ายละ 4 คน</p><div class="grid129 four129">'+s.deck.map(i=>'<div class="mini129">'+card(i)+'</div>').join('')+'</div>'
  if(k==='auction')return stage(image(s.lot),names[s.lot]+' · '+(j+1)+'/12')+'<h2 id="price129"></h2><div id="bid129">'+[100,500,1000].map(v=>btn('+'+cash(v),v,'gold')).join('')+'</div><p>งบ '+cash(p.cash)+' G · '+p.stars.map(i=>names[i]).join(' / ')+'</p><small>บิดช่วง 3 วินาทีสุดท้าย ต่อเวลาเป็น 4 วินาที</small>'
- if(k==='academy')return '<h2>'+(m===7?'EXCLUSIVE COACHING':'STAR ACADEMY')+'</h2><p>เลือกตัวแทน 1 คน · ✦ เพิ่มพื้นที่สีเขียวหรือเวลารับคะแนนเต็มในเกมหัวใจ</p><div class="grid129 four129">'+p.stars.map(i=>btn(card(i,'✦'.repeat(1+(i*7+m*3)%4)),i,'mini129')).join('')+'</div><p>'+instructions[m]+'</p>'
+ if(k==='academy'){
+ const axis=[4,3,2,5,1,2,3][m-1],skill=['sing','dance','a','runway','p','g'][axis]
+ const boost=i=>{const n=s.pool[i].s[axis];return ['ร้องเพลง','เต้น','การแสดง','เดินแบบ','ถ่ายแบบ','สมาธิ'][axis]+' '+n+' · '+'✦'.repeat(1+[50,60,70].filter(v=>n+(p.profile[skill]-65)*.25>=v).length)}
+ return '<h2>'+(m===7?'EXCLUSIVE COACHING':'STAR ACADEMY')+'</h2><p>เลือกตัวแทน 1 คน · ✦ เพิ่มพื้นที่สีเขียวหรือเวลารับคะแนนเต็มในเกมหัวใจ</p><div class="grid129 four129">'+p.stars.map(i=>btn(card(i,boost(i)),i,'mini129')).join('')+'</div><p>'+instructions[m]+'</p>'
+ }
  if(k==='intro')return stage(image(p.star),names[p.star]+' · '+esc(p.name),m%9)+'<h2>เตรียมตัว</h2><p>'+instructions[m]+'</p>'
  if(k==='third')return '<h2>อันดับ 3</h2><div class="third129">'+stage(image(s.p[s.third].star),esc(s.p[s.third].name),2)+'</div>'
  if(k==='pair')return '<h2>FINAL TWO</h2>'+Semi113.art8(13)+'<div class="pair129">'+s.pair.map(i=>'<div>'+image(s.p[i].star)+'<br>'+esc(s.p[i].name)+'</div>').join('')+'</div>'
@@ -399,7 +421,7 @@ function draw(){
  footer()
  if($('start129'))$('start129').onclick=()=>{if(state.p.length<2)return;disable($('start129'),true);notice('กำลังเริ่มซีซัน…');if(!pending.some(q=>q.op==='start'))pending.push({op:'start'});pump()}
  if($('copy129'))$('copy129').onclick=async()=>{const link=new URL(location.href);link.searchParams.set('invite','1');try{await navigator.clipboard.writeText(link.href);notice('คัดลอกลิงก์แล้ว')}catch{prompt('คัดลอกลิงก์',link.href)}}
- if($('again129'))$('again129').onclick=()=>location.assign('/v129?online=1')
+ if($('again129'))$('again129').onclick=()=>location.assign('/v2?online=1')
  $('task129').onclick=e=>{let el=e.target.closest('button[data-v]');if(el)play(+el.dataset.v+(s.k==='auction'?state.price:0))}
  scrollTo(0,0)
 }

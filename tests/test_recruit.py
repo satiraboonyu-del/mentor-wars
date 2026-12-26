@@ -51,4 +51,23 @@ class Recruitment(unittest.TestCase):
     self.assertEqual([x['scores']['8'] for x in a['players']],[8,9,10])
     self.assertEqual(call(2)['k'],'native128')
    else:self.assertEqual(state['k'],'academy')
+   import sqlite3
+   def snapshot():
+    with sqlite3.connect(path) as conn:return conn.execute('select state,updated from dynasty129 where code=?',(code,)).fetchone()
+   before=snapshot()
+   with self.assertRaises(ValueError):call(1,'replay')
+   clone=call(0,'replay')
+   self.assertEqual(clone,call(0,'replay'))
+   self.assertNotEqual(clone['code'],code)
+   for i in range(3):
+    x=call(i,'replay')
+    self.assertEqual(x['code'],clone['code'])
+    self.assertNotEqual(x['token'],tokens[i])
+    y=league.dispatch(path,dict(op='poll',code=x['code']),x['token'])
+    self.assertEqual(y['me'],i)
+    self.assertEqual(y['p'][i]['stars'],state['p'][i]['stars'])
+    self.assertEqual(y['p'][i]['scores'],[])
+   z=league.dispatch(path,dict(op='start',code=clone['code']),clone['token'])
+   self.assertEqual((z['m'],z['k']),(1,'academy'))
+   self.assertEqual(snapshot(),before)
 if __name__=='__main__':unittest.main()

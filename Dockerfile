@@ -4,5 +4,6 @@ COPY native.js league.py league.js league.css star128.gz heart78.py game78.gz AS
 COPY live60-*.txt ./
 COPY door61.py battle.py zero.py tvc.py recovery.html recovery_lobby.py index.html multiplayer.js server.py rules.json runway.py runway-network.js ./
 COPY prototypes/campaign2-runway.html ./prototypes/
+ENV MW_DB=/data/rooms.sqlite3
 ENV PYTHONUNBUFFERED=1
 CMD ["python", "server.py"]
