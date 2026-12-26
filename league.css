@@ -77,3 +77,11 @@ body.league{background:radial-gradient(ellipse at 50% 0,#392345,transparent 68%)
 .league .avatar129.pick129 .avatarCheck129{display:block}
 .league .nextDock129{position:sticky;bottom:0;z-index:8;padding:6px 6px max(6px,env(safe-area-inset-bottom));background:#171020ee;border-top:1px solid #ffffff18;border-radius:12px}
 .league #directorError129{color:#ffb1b1;font-weight:700;min-height:1em}
+.league #conn129{min-height:22px;font-weight:600;color:#ffd398;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.league .chip129{contain:layout paint}
+.league .chip129>div{min-height:1.4em}
+.league #notice129{line-height:1.4;overflow-wrap:anywhere}
+.league .ring129 button:disabled{opacity:.65}
+.league .ring129 button.lit129:disabled{opacity:1}
+.league .ring129 button{min-height:0;min-width:0}
+@media(max-width:380px){.league .ring129{width:min(100%,43svh,330px)}.league .chip129{padding:4px}.league .chip129 b{font-size:11px}}

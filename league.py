@@ -1,5 +1,6 @@
 """STAR DYNASTY • simultaneous tournament protocol."""
-import sqlite3, secrets, time, random, json, math, threading
+import sqlite3, secrets, time, random, json, math, threading, re
+from contextlib import closing
 lock=threading.Lock()
 def check(ok,msg='คำสั่งนี้ใช้ไม่ได้ในช่วงนี้'):
     if not ok: raise ValueError(msg)
@@ -45,6 +46,8 @@ P=list(plan())
 bars={'photo','walk','runway','battle','spot'}
 symbols={'flower','hug','kiss','throne'}
 taps={'dance','flash','stars','duel'}
+timed=bars|symbols|taps|{'pose','gravity','cue','interview'}
+GRACE=350
 def total(p):
     a=p['scores']
     return round(sum(a[:7])*0.4/7+(a[7]*.6 if len(a)>7 else 0),3)
@@ -86,7 +89,7 @@ def tick(s,now):
     if k=='auction' and s['p'][-1].get('bot') and now>=s['start']+3500 and s['leader']!=2:
         p=s['p'][2]
         if len(p['stars'])<4 and s['price']<min(s['aiBid'],p['cash']) and now<s['end']:bid(s,2,s['price']+100,now)
-    if now<s['end']:return
+    if now<s['end']+(GRACE if k in timed else 0):return
     if k=='auction':
         a=s['leader']
         if a<0:a=min(range(3),key=lambda x:len(s['p'][x]['stars']))
@@ -111,7 +114,7 @@ def wave(s,p):
     return speed,width
 def act(s,i,v,t):
     p=s['p'][i];k=s['k'];j=s['j'];age=t-s['start']
-    check(not p.get('done',False) and t>=p.get('blocked',0) and age>=0)
+    check(not p.get('done',False) and t>=p.get('blocked',0) and age>=0 and t<=s['end'])
     if k=='auction':return bid(s,i,v,t)
     if k=='academy':
         check(v in p['stars'])
@@ -123,8 +126,8 @@ def act(s,i,v,t):
     earn=0
     if k in bars:
         speed,width=wave(s,p)
-        # Bound transit compensation to 220 ms.
-        when=max(age-220,min(age,v))
+        # Effective event time is already bounded by dispatch.
+        when=age
         d=abs(abs((when/speed)%2-1)-.5)
         val=max(0,1-.48*d/width) if d<=width else 0
         if not val and p.get('tries',0):p['tries']-=1;val=.65
@@ -163,11 +166,21 @@ def act(s,i,v,t):
 def dispatch(path,b,token):
     code=str(b.get('code','')).upper()
     op=b.get('op')
-    with lock,sqlite3.connect(str(path)) as db:
+    with lock,closing(sqlite3.connect(str(path),timeout=8)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129 (code TEXT PRIMARY KEY, state TEXT, updated INTEGER)')
         t=int(time.time()*1000)
         check(op in ('create','join','start','poll','play'))
-        if op=='create':
+        db.execute('CREATE TABLE IF NOT EXISTS dynasty129_entry (entry TEXT PRIMARY KEY, op TEXT, code TEXT, token TEXT, created INTEGER)')
+        entry=b.get('entry','')
+        check(not entry or isinstance(entry,str) and re.fullmatch(r'[A-Za-z0-9_-]{24,100}',entry),'รหัสคำขอไม่ถูกต้อง')
+        cached=db.execute('SELECT op,code,token FROM dynasty129_entry WHERE entry=?',(entry,)).fetchone() if entry and op in ('create','join') else None
+        if cached:
+            check(cached[0]==op and (op!='join' or cached[1]==code))
+            code,token=cached[1:]
+            row=db.execute('SELECT state FROM dynasty129 WHERE code=?',(code,)).fetchone()
+            check(row,'ไม่พบห้อง');s=json.loads(row[0])
+        elif op=='create':
+            db.execute('DELETE FROM dynasty129_entry WHERE created<?',(t-604800000,))
             db.execute('DELETE FROM dynasty129 WHERE updated<?',(t-604800000,))
             code=secrets.token_hex(3).upper()
             while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(code,)).fetchone():code=secrets.token_hex(3).upper()
@@ -175,11 +188,12 @@ def dispatch(path,b,token):
         else:
             row=db.execute('SELECT state FROM dynasty129 WHERE code=?',(code,)).fetchone()
             check(row,'ไม่พบห้อง');s=json.loads(row[0])
-        if op in ('join','create'):
+        if op in ('join','create') and not cached:
             check(s['i']==-1 and len(s['p'])<3,'ห้องเต็มหรือเริ่มเกมแล้ว')
             name=str(b.get('name','')).strip()[:22]
             check(name and all(p['name']!=name for p in s['p']),'กรุณาใช้ชื่อที่ไม่ซ้ำ')
             new=player(name,int(b.get('avatar',0))%8);new['profile']=skills(b.get('profile'));s['p'].append(new);token=new['key']
+            if entry:db.execute('INSERT INTO dynasty129_entry VALUES (?,?,?,?,?)',(entry,op,code,token,t))
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
@@ -190,6 +204,10 @@ def dispatch(path,b,token):
             check(me==0 and len(s['p'])>=2,'รอผู้เล่นอย่างน้อย 2 คน')
             if len(s['p'])==2:s['p'].append(dict(player('AI • Nova',7),bot=True))
             enter(s,t)
+        def event_time(x,cap):
+            # Client event age is bounded by the server clock; late network packets
+            # cannot extend the visible game deadline or travel back to another stage.
+            return max(t-cap,min(t,s['start']+int(x.get('age',x.get('v',t-s['start']) if s['k'] in bars else t-s['start']))))
         if op=='play' and s['k'] in taps and b.get('i')==s['i']:
             batch=b.get('batch',[b])
             check(isinstance(batch,list) and len(batch)<=12)
@@ -197,15 +215,16 @@ def dispatch(path,b,token):
                 check(isinstance(x,dict))
                 if int(x.get('seq',0))<=p['seq'] or p['done']:continue
                 p['seq']=int(x['seq'])
-                when=max(t-950,min(t,s['start']+int(x.get('age',t-s['start']))))
+                when=event_time(x,950)
                 try:act(s,me,int(x.get('v',0)),when)
                 except ValueError:pass
         elif op=='play' and s['i']>=0 and b.get('i')==s['i'] and int(b.get('seq',0))>p['seq']:
             p['seq']=int(b['seq'])
-            try:act(s,me,int(b.get('v',0)),t)
+            try:act(s,me,int(b.get('v',0)),event_time(b,GRACE) if s['k'] in timed else t)
             except ValueError as e:error=str(e)
         if op!='poll' or old!=(s['i'],s.get('price')):
             db.execute('INSERT OR REPLACE INTO dynasty129 VALUES (?,?,?)',(code,json.dumps(s),t))
+        elif t%60000<1000:db.execute('UPDATE dynasty129 SET updated=? WHERE code=?',(t,code))
         out={k:v for k,v in s.items() if k not in ('p','traps','aiBid')}
         out.update(me=me,now=t,error=error,p=[])
         for a,x in enumerate(s['p']):

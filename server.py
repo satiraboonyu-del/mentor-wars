@@ -931,6 +931,8 @@ class Handler(BaseHTTPRequestHandler):
                 require(isinstance(b,dict))
                 self.reply(200,league.dispatch(DB_PATH,b,self.headers.get('Authorization','').removeprefix('Bearer ')))
             else:self.api('POST',b)
-        except (ValueError,TypeError) as e:self.reply(400,{'error':str(e)})
+        except (BrokenPipeError,ConnectionResetError):pass
+        except sqlite3.OperationalError:self.reply(503,{'error':'เซิร์ฟเวอร์กำลังเชื่อมต่อใหม่ กรุณารอสักครู่'})
+        except (ValueError,TypeError,KeyError,IndexError,OverflowError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
 if __name__=='__main__':
     port=int(os.environ.get('PORT','8000'));print(f'MENTOR WARS Multiplayer: http://localhost:{port}',flush=True);ThreadingHTTPServer(('0.0.0.0',port),Handler).serve_forever()
