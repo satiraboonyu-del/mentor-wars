@@ -74,7 +74,17 @@ function connect128(room,token,order,bar){
    delete G.pending128;collect54({results});rest13()
   })
  }
- window.sdRoom={post,group,pick,seat,local,source,results,bot:i=>!!room.p[seat(i)].bot,random:key=>{let x=31;for(const c of room.code+key)x=Math.imul(x^c.charCodeAt(0),16777619);return ((x^(x>>>16))>>>0)/4294967296},waiting:()=>busy.size>0,
+ window.sdRoom={classGate:room.classGate128,post,group,pick,seat,local,source,results,bot:i=>!!room.p[seat(i)].bot,random:key=>{let x=31;for(const c of room.code+key)x=Math.imul(x^c.charCodeAt(0),16777619);return ((x^(x>>>16))>>>0)/4294967296},waiting:()=>busy.size>0,
+  coaching(){
+   delete G.training23
+   G.waitClass128=true
+   save()
+   group('coaching'+campaignNo54(),[true,true,true],()=>{
+    delete G.waitClass128
+    lastScene51='academy'
+    save();render()
+   })
+  },
   academy(stage,go){
    G.start128=stage;save()
    const teams=G.teams.map(t=>t.members.map(p=>({id:p.id,s:p.s,other:p.other,ego:p.ego})))

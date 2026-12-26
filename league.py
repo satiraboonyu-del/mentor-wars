@@ -270,7 +270,7 @@ def dispatch(path,b,token):
 
             code=secrets.token_hex(3).upper()
             while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(code,)).fetchone():code=secrets.token_hex(3).upper()
-            s=dict(live128=b.get('live128') is True,useNative=b.get("useNative") is True,code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
+            s=dict(classGate128=True,live128=b.get('live128') is True,useNative=b.get("useNative") is True,code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
         else:
             row=db.execute('SELECT state FROM dynasty129 WHERE code=?',(code,)).fetchone()
             check(row,'ไม่พบห้อง');s=json.loads(row[0])
@@ -297,7 +297,7 @@ def dispatch(path,b,token):
                 check(me==0,'รอเจ้าของห้องสร้างสำเนาก่อน')
                 dest=secrets.token_hex(3).upper()
                 while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(dest,)).fetchone():dest=secrets.token_hex(3).upper()
-                new=dict(code=dest,live128=s.get('live128',False) or b.get('live128') is True,useNative=False,replayLobby=True,k='lobby',i=-1,m=0,start=0,end=0,p=[],deck=s['deck'],pool=s['pool'],traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
+                new=dict(code=dest,classGate128=True,live128=s.get('live128',False) or b.get('live128') is True,useNative=False,replayLobby=True,k='lobby',i=-1,m=0,start=0,end=0,p=[],deck=s['deck'],pool=s['pool'],traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
                 for x in s['p']:
                     y=player(x['name'],x['avatar'])
                     for key in ('profile','stars','cash','seen','fav','bot'):

@@ -27,6 +27,9 @@ def wire(doc):
         if doc.count(a)!=1:raise ValueError((a,doc.count(a)))
         doc=doc.replace(a,b,1)
     def after(a,b):patch(a,a+b)
+    patch("let msg=i?'AI พร้อม':'คุณ'", "let msg=i?(window.sdRoom&&!sdRoom.bot(i)?'ผู้เล่น':'AI พร้อม'):'คุณ'")
+    patch("i?' ✓ AI พร้อม':' • คุณ'", "i?(window.sdRoom&&!sdRoom.bot(i)?' • ผู้เล่น':' ✓ AI พร้อม'):' • คุณ'")
+    after("G.classDone51=true;G.acadTab46='private';", "if(window.sdRoom?.classGate)return sdRoom.coaching();")
     after('function setStage(s){',"""if(window.sdRoom&&G.stage==='academy'&&['campaign','pending3','zero','battle','heart'].includes(s)){
       delete G.training23;return sdRoom.academy(s,v=>{G.stage=v;save();render()})}""")
     patch("if(e.data?.type==='MW_CAMPAIGN_DONE'){collect54(e.data);","if(e.data?.type==='MW_CAMPAIGN_DONE'){if(window.sdRoom)return sdRoom.results(e.data);collect54(e.data);")
