@@ -17,7 +17,7 @@ window.beginNative128=(room,token)=>{
  if(window.nativeStarted)return
  window.nativeStarted=true
  const me=room.me,order=[me,...room.p.map((_,i)=>i).filter(i=>i!==me)]
- const key='season128:'+room.code+':'+me
+ const key=(room.live128?'live128:':'season128:')+room.code+':'+me
  const pool=room.deck.map(id=>({...room.pool[id],id:id+1,n:names[id]}))
  const teams=order.map(i=>{
  const p=room.p[i]
@@ -32,6 +32,7 @@ window.beginNative128=(room,token)=>{
  draft={colorIndex:me,avatar:own.avatar,avatarIndex:own.avatarIndex}
  document.body.classList.remove('league');app.classList.remove('recruiting128');app.removeAttribute('data-verbatim')
  for(const id of ['bar8','menu7','back7','saved'])if($(id))$(id).style.display=''
+ if(room.live128){for(const id of ['fav8','fillDialog50'])if($(id)?.open)$(id).close();const status=document.createElement('button');document.querySelector('header').append(status);connect128(room,token,order,status);save();render();return}
  const bar=document.createElement('button'),panel=document.createElement('dialog')
  document.body.append(panel);document.querySelector('header').append(bar)
  bar.textContent='ห้อง '+room.code+' · คะแนนร่วม'

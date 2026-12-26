@@ -59,14 +59,14 @@ window.mpRadar=()=>{
  $('mpadvice24').textContent='เทียบกับค่า 65 · ช่องถ่ายแบบ '+signed(e.width)+' จุด · ช่องเดินแบบ '+signed(e.stride)+' จุด · ความเร็วเข็มเดิน '+signed((e.pace-1)*100)+'% · เวลาพักเมื่อกดลูกศรผิด '+(500-4*(q.g-65))+' มิลลิวินาที · ช่วงจับเวลา '+(2500+10*(q.p+q.sing-130))+' มิลลิวินาที · เวลารับคะแนนเต็มหัวใจและดาว '+signed(4*(q.a-65))+' มิลลิวินาที'
 }
 function setup(){
- app.innerHTML='<section class="box129"><small>✦ STAR DYNASTY / V.2</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · ประมูลร่วมกัน แข่งพร้อมกัน 8 Mission · คะแนนสะสม 40% + รอบชิง 60%</p>'+
+ app.innerHTML='<section class="box129"><small>✦ STAR DYNASTY / V.2</small><h1>Multiplayer</h1><p>2 คน + AI หรือ 3 คน · V128 ออนไลน์ · ประมูลร่วมกันและรอผลจากทุกค่าย · คะแนนสะสม 40% + รอบชิง 60%</p>'+
  connHtml+'<div id="directorStep129">'+
  '<h2>เลือก Director ของคุณ</h2><div class="directorPreview129"><img id="avatar129" alt="Director ที่เลือก"><div><b id="selected129"></b><small>แตะรูปด้านล่างเพื่อเปลี่ยนตัวละคร</small></div></div>'+
  '<div class="grid129 four129" id="avatarGrid129">'+Array.from({length:8},(_,i)=>'<button type="button" class="mini129 avatar129" aria-label="Director '+(i+1)+'" aria-pressed="false" data-a="'+i+'">'+face(i)+'<span class="portraitLabel129">Director '+(i+1)+'</span><span class="avatarCheck129" aria-hidden="true">✓</span></button>').join('')+'</div>'+
  '<label for="who129">ชื่อ Director</label><input id="who129" maxlength="22" placeholder="ชื่อ Director" autocomplete="nickname">'+skillBoard()+
  '<div id="directorError129" role="status"></div><div class="nextDock129"><button type="button" id="next129" class="online129 wide129">ถัดไป · เลือกห้อง →</button></div></div>'+
  '<div id="roomStep129" hidden><div class="directorPreview129"><img id="roomAvatar129" alt="Director ของคุณ"><div><b id="roomName129"></b><small id="roomSkill129"></small></div></div><h2>เลือกห้องแข่งขัน</h2>'+
- '<label><input type="checkbox" id="nativeChoice" style="width:auto;min-height:18px"> โหมดเสริม V128 · หลังประมูลแยกเล่นกับ AI แล้วเทียบคะแนน</label><button type="button" id="create129" class="gold wide129">สร้างห้องใหม่</button><label for="code129">รหัสห้องเพื่อน</label><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters" autocomplete="off"><button type="button" id="join129" class="online129 wide129">เข้าห้องเพื่อน</button><div id="notice129" role="status"></div><button type="button" id="editDirector129">← แก้ไข Director</button></div></section>'
+ '<p>ใช้กติกา V128 · เปิดห้องไว้จนจบการแข่งขัน</p><button type="button" id="create129" class="gold wide129">สร้างห้องใหม่</button><label for="code129">รหัสห้องเพื่อน</label><input id="code129" maxlength="6" placeholder="รหัสห้อง 6 ตัว" autocapitalize="characters" autocomplete="off"><button type="button" id="join129" class="online129 wide129">เข้าห้องเพื่อน</button><div id="notice129" role="status"></div><button type="button" id="editDirector129">← แก้ไข Director</button></div></section>'
  const pick=i=>{
   avatar=i
   for(let el of $('avatarGrid129').querySelectorAll('[data-a]')){
@@ -101,7 +101,7 @@ function setup(){
   if(op==='join'&&!/^[A-Z0-9]{6}$/.test(room)){notice('กรุณาใส่รหัสห้อง 6 ตัว');$('code129').focus();return}
   if(op==='join'&&(session('sd129:'+room)||(!invite&&saved('sd129:'+room))))return location.assign('/v2?online=1&room='+encodeURIComponent(room))
   soundSafe(unlock45);notice(op==='create'?'กำลังสร้างห้อง…':'กำลังเข้าห้อง…')
-  entryAttempt={op,code:room,...data,entry:entryId(),useNative:!!$('nativeChoice')?.checked}
+  entryAttempt={op,code:room,...data,entry:entryId(),live128:true,useNative:false}
   session('sd129entry',JSON.stringify(entryAttempt))
   entryControls();pump()
  }
@@ -119,7 +119,7 @@ function footer(){
   replay.onclick=async()=>{
    replay.disabled=true
    try{
-    const res=await fetch('/api/v129',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ticket},body:JSON.stringify({code:state.code,op:'replay'})})
+    const res=await fetch('/api/v129',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+ticket},body:JSON.stringify({code:state.code,op:'replay',live128:true})})
     const x=await res.json()
     if(!res.ok||!x.token)throw Error(x.error||'เปิดสำเนาไม่ได้')
     session('sd129:'+x.code,x.token)
@@ -365,7 +365,7 @@ function task(){
  let s=state,{k,m,j}=s,p=s.p[s.me]
  const card=(i,sub='')=>image(i)+names[i]+'<small>'+sub+'</small>'
  if(k==='lobby'&&s.replayLobby)return '<h2>MISSION 01 · ICONIC SHOT</h2><p>ค่ายเดิม · เริ่มคะแนนใหม่ · ห้อง '+s.code+'</p><p>ให้เพื่อนเปิดสำเนาจากห้องเดิมก่อนเริ่ม</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่ม')
- if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':'<p>V.2 · แข่งพร้อมกัน</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่มซีซัน')
+ if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':s.live128?'<p>V.2 · V128 ออนไลน์</p>':'<p>V.2 · ห้องรุ่นเดิม</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่มซีซัน')
  if(k==='scout')return '<p>ประมูลตามลำดับนี้ · คนละ 10,000 G · ครบค่ายละ 4 คน</p><div class="grid129 four129">'+s.deck.map(i=>'<div class="mini129">'+card(i)+'</div>').join('')+'</div>'
  if(k==='auction')return stage(image(s.lot),names[s.lot]+' · '+(j+1)+'/12')+'<h2 id="price129"></h2><div id="bid129">'+[100,500,1000].map(v=>btn('+'+cash(v),v,'gold')).join('')+'</div><p>งบ '+cash(p.cash)+' G · '+p.stars.map(i=>names[i]).join(' / ')+'</p><small>บิดช่วง 3 วินาทีสุดท้าย ต่อเวลาเป็น 4 วินาที</small>'
  if(k==='academy'){

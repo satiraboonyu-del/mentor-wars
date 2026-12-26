@@ -1,0 +1,140 @@
+"""Per-room rendezvous. Repeated submissions return the initial accepted move."""
+import json,re,math
+def meet(db,s,seat,b,t):
+    key=b.get('phase','')
+    if not isinstance(key,str) or not s.get('live128') or s['k']!='native128' or not re.fullmatch(r'[a-z]{1,15}[0-9]{0,5}',key):
+        raise ValueError('ช่วงเกมไม่ถูกต้อง')
+    data=b.get('move')
+    def safe(x,d=0):
+        if d>10:return False
+        if isinstance(x,list):return len(x)<=150 and all(safe(v,d+1) for v in x)
+        if isinstance(x,dict):return len(x)<=40 and all(re.fullmatch('[a-zA-Z0-9_]{1,30}',k) and k not in ('__proto__','prototype','constructor') and safe(v,d+1) for k,v in x.items())
+        if isinstance(x,str):return len(x)<=180 and not any(c in x for c in '<>&"\x27\\')
+        return x is None or isinstance(x,(float,int)) and math.isfinite(x) and abs(x)<1e12
+    if not isinstance(data,dict) or not set(data)<=({str(seat)}|{str(i) for i,p in enumerate(s['p']) if seat==0 and p.get('bot')}) or not safe(data):raise ValueError('ข้อมูลไม่ถูกต้อง')
+    db.execute('CREATE TABLE IF NOT EXISTS stage128(room TEXT,phase TEXT,seat INTEGER,move TEXT,at INTEGER,PRIMARY KEY(room,phase,seat))')
+    k=(s['code'],key)
+    db.execute('INSERT OR IGNORE INTO stage128 VALUES(?,?,?,?,?)',(*k,seat,json.dumps(data,ensure_ascii=False),t))
+    rows=db.execute('SELECT seat,move,at FROM stage128 WHERE room=? AND phase=? ORDER BY at,seat',k).fetchall()
+    n=sum(not x.get('bot') for x in s['p'])
+    ready=len(rows)==n
+    return dict(arrived=[r[0] for r in rows],count=n,now=t,release=rows[-1][2]+900,values={i:json.loads(v) for i,v,_ in rows} if ready else None)
+
+def wire(doc):
+    # Fail at build/test time if a V128 hook moves.
+    def patch(a,b):
+        nonlocal doc
+        if doc.count(a)!=1:raise ValueError((a,doc.count(a)))
+        doc=doc.replace(a,b,1)
+    def after(a,b):patch(a,a+b)
+    after('function setStage(s){',"""if(window.sdRoom&&G.stage==='academy'&&['campaign','pending3','zero','battle','heart'].includes(s)){
+      delete G.training23;return sdRoom.academy(s,v=>{G.stage=v;save();render()})}""")
+    patch("if(e.data?.type==='MW_CAMPAIGN_DONE'){collect54(e.data);","if(e.data?.type==='MW_CAMPAIGN_DONE'){if(window.sdRoom)return sdRoom.results(e.data);collect54(e.data);")
+    after("function finish7(results,safeIds){if(G.stage!=='campaign'||campaignNo54()!==2)return;","if(window.sdRoom)return sdRoom.results({results},safeIds);")
+    # Canonical nominations and winner's decision.
+    after('function blackTick54(){','if(window.sdRoom?.waiting())return;')
+    after("if(b.nominees.length===b.losers.length){","""if(window.sdRoom)return sdRoom.group('nom'+campaignNo54(),G.teams.map((t,i)=>{
+    const n=b.nominees.find(x=>x.ti===i);return n?[n.id,n.brief]:null
+    }),xs=>{b.nominees=b.losers.map(ti=>({ti,id:xs[ti][0],brief:xs[ti][1]}));blackPhase54('throne',13)});""")
+    patch("function decide54(id,automatic=false){let b=G.black54;","""function decide54(id,automatic=false,synced=false){let b=G.black54;
+    if(window.sdRoom&&!synced&&b?.phase==='judge')return sdRoom.pick('elim'+campaignNo54(),b.winner,id,x=>decide54(x,true,true));""")
+    patch("function spell13(choice){","function spell13(choice,synced=false){")
+    after("if(!b||b.phase!=='spell'||!['stress','grace'].includes(choice))return",""";if(window.sdRoom&&!synced)return sdRoom.pick('spell'+campaignNo54(),b.winner,choice,x=>spell13(x,true))""")
+    # Mission 3
+    patch("function phase(k){\n if(k==='nominate')","""function phase(k,shared=false){
+ if(window.sdRoom&&!shared&&k==='walk')return sdRoom.group('filmnom',s.teams.map((t,i)=>f.nom[i]??(f.rank[0]!==i?fallback(i):null)),xs=>{f.nom=xs;phase(k,true)})
+ if(k==='nominate')""")
+    patch("function send(a,value){\n if(net)return mpAction", """function send(a,value,shared=false){
+ if(window.sdRoom&&!shared){
+ if(a==='cutFilm'||a==='message38')return sdRoom.pick(a.toLowerCase(),f.rank[0],value,x=>send(a,x,true))
+ if(a==='sendFilm')return sdRoom.group('filmpick',f.records.map((arr,i)=>!i&&value!=null?value:arr.indexOf(arr.reduce((x,y)=>x.total>=y.total?x:y))),xs=>send(a,xs,true))
+ }
+ if(net)return mpAction""")
+    patch('f.picks=f.records.map((a,i)=>!i&&value!=null?', 'f.picks=shared?value:f.records.map((a,i)=>!i&&value!=null?')
+    patch('chosen(a).ms-chosen(b).ms)', 'chosen(a).ms-chosen(b).ms||(window.sdRoom?sdRoom.seat(a)-sdRoom.seat(b):0))')
+    patch("ms:40000})}phase('board')", """ms:40000})}
+ if(window.sdRoom)return sdRoom.group('take'+f.round,f.records.map((arr,i)=>[arr.at(-1).points,arr.at(-1).total,arr.at(-1).ms,f.plans[i]]),xs=>{
+ xs.forEach(([points,total,ms,plan],i)=>{f.records[i][f.round-1]={points,total,ms};f.plans[i]=plan});phase('board')})
+ phase('board')""")
+    after("if(!$('film32')||net&&!MP.active){clearInterval(timer);clearInterval(beat);track34='';tempo109=0;return}","if(window.sdRoom?.waiting())return;")
+    # Mission 4
+    patch("go(a.solo||!r?'first':r===2?'last52':'sealed')","""const done=()=>go(a.solo||!r?'first':r===2?'last52':'sealed')
+ if(window.sdRoom&&!a.solo)return sdRoom.group('zero'+r,a.rows[r],xs=>{a.rows[r]=xs;done()})
+ done()""")
+    patch('distance(a)-distance(b)).map','distance(a)-distance(b)||(window.sdRoom?sdRoom.seat(a.teamIndex)-sdRoom.seat(b.teamIndex):0)).map')
+    # Mission 5
+    patch("function settle(row,poseSummary=''){","""function settle(row,poseSummary='',shared=false){
+ if(window.sdRoom&&!shared)return sdRoom.group('battle'+b().rounds.length,teams().map((_,i)=>row.find(x=>x.i===i)),xs=>settle(xs.map((x,i)=>x&&({...x,i})).filter(Boolean),poseSummary,true))
+ """)
+    patch('y.score-x.score||x.err-y.err||x.i-y.i','y.score-x.score||x.err-y.err||(window.sdRoom?sdRoom.seat(x.i)-sdRoom.seat(y.i):x.i-y.i)')
+    patch("function throne(){\n let a=b();","function throne(shared=false){\n let a=b();")
+    after('a.nom.push(x)\n',""" if(window.sdRoom&&shared!==true)return sdRoom.group('bnom',teams().map((_,i)=>a.nom.filter(x=>x.i===i).map(x=>x.id)),xs=>{a.nom=eligible().filter(x=>xs[x.i].includes(x.id));throne(true)})
+ """)
+    patch('function decide(){\n let a=b();','function decide(shared=false){\n let a=b();')
+    patch(' a.survivor=a.nom.find(x=>!a.cut.includes(x.id))',""" if(window.sdRoom&&shared!==true)return sdRoom.pick('bcut',a.winner,a.cut,x=>{a.cut=x;decide(true)})
+ a.survivor=a.nom.find(x=>!a.cut.includes(x.id))""")
+    # Mission 6. Synchronize casting, score and duel-time arrays, finalists and boosts.
+    patch('sort((a,b)=>wins(b)-wins(a))','sort((a,b)=>wins(b)-wins(a)||(window.sdRoom?sdRoom.seat(a)-sdRoom.seat(b):0))')
+    patch('function assign(a){cast[i]=a;actor(j+1)}',"""function assign(a){
+ const next=v=>{cast[i]=v;actor(j+1)}
+ if(window.sdRoom)return sdRoom.pick('cast'+j,director,a,next)
+ next(a)}""")
+    patch('function studio(){\n stopSong109();',"""function studio(shared=false){
+ if(window.sdRoom&&shared!==true)return sdRoom.group('heart',teams.map((_,i)=>rows.filter(x=>x.i===i).map(x=>[x.p.id,x.scores,x.times])),xs=>{
+ for(const [id,scores,times] of xs.flat()){let x=rows.find(x=>x.p.id===id);if(x){x.scores=scores;x.times=times}}
+ studio(true)})
+ stopSong109();""")
+    patch('rank=shuffle8(rows).sort(compare103)','rank=shuffle8(rows).sort((a,b)=>compare103(a,b)||(window.sdRoom?a.p.id-b.p.id:0))')
+    patch('function boost(i,x,after,wildcard=false){\n function set(k){',"""function boost(i,x,after,wildcard=false,shared=false){
+ if(window.sdRoom&&!shared)return sdRoom.pick('finalist'+finals.length,i,x.p.id,id=>boost(i,rows.find(y=>y.p.id===id),after,wildcard,true))
+ function set(k,resolved=false){
+ if(window.sdRoom&&!resolved)return sdRoom.pick('boost'+finals.length,i,k,v=>set(v,true))
+ """)
+    # Mission 7
+    patch("function mode(){\n  return '<div class=\"opts113\">'","function mode(){\n  if(window.sdRoom)return '<small>V128 ONLINE · ฝึกเฉพาะดาวรุ่งในค่ายของคุณ</small>';return '<div class=\"opts113\">'")
+    patch("if(!s.alias){let pool=shuffle8", "if(window.sdRoom){s.alias=teams.map(t=>t.name);s.guests=mentorPortraits.map((_,i)=>'กรรมการ '+(i+1))}if(!s.alias){let pool=shuffle8")
+    patch("if(!human(i))trainAI(i)});s.index=0;go('intro')", """if(!human(i))trainAI(i)});s.index=0;
+ if(window.sdRoom)return sdRoom.group('coach',teams.map((_,i)=>stars.map((p,j)=>owner(j)===i?p.s:null)),xs=>{
+ stars.forEach((p,j)=>p.s=xs[owner(j)][j]);go('intro')})
+ go('intro')""")
+    patch("if(!open().length){g[3]=free()[0];done=true;", """if(!open().length&&window.sdRoom){done=true
+ return sdRoom.group('gear'+r,teams.map(()=>g.slice(0,3)),(votes,arrived)=>{
+ g.length=0
+ const priority=all.slice().sort((x,y)=>arrived.indexOf(sdRoom.local(sdRoom.source(owner(x))))-arrived.indexOf(sdRoom.local(sdRoom.source(owner(y)))))
+ for(const x of priority){let k=votes[owner(x)][x];g[x]=free().includes(k)?k:free()[0]}
+ g[3]=free()[0];s.lastRound=r;refresh();go('recap')})}
+ if(!open().length){g[3]=free()[0];done=true;""")
+    patch("if(auto)s.order=shuffle8(ids);go('standby')","if(auto)s.order=shuffle8(ids);if(window.sdRoom)return sdRoom.pick('order',i,s.order,x=>{s.order=x;go('standby')});go('standby')")
+    after("s.results[j]={walk,pose,delta,ms:Math.round(ms),points:walk+pose}",""";if(window.sdRoom)return sdRoom.pick('pose'+j,owner(j),s.results[j],x=>{s.results[j]=x;go('finish')})""")
+    # Mission 8
+    patch("s.phase='m8';run8()", """s.phase='m8';if(window.sdRoom)return sdRoom.pick('introfinal',sdRoom.local(0),[s.last8.judge,Math.random()<.5],v=>{s.last8.judge=v[0];s.last8.flip122=v[1];run8()});run8()""")
+    patch("else f.gains[j][code?0:2]+=livePlayer?points:rnd(5,10)","""else f.gains[j][code?0:2]+=livePlayer?points:rnd(5,10)
+  if(window.sdRoom)return sdRoom.group('show'+f.i,teams.map(()=>f.gains),xs=>{
+   for(const x of f.order)f.gains[x]=xs[owner(x)][x];next()
+  })""")
+    patch("(livePlayer?'':'AI　·　')","(livePlayer?'':window.sdRoom?'รับชม　·　':'AI　·　')")
+    patch("for(let t of s.teams)if(t.members.length===2)","for(let t of (window.sdRoom?[...s.teams].sort((a,b)=>a.colorIndex-b.colorIndex):s.teams))if(t.members.length===2)")
+    after("function finish(x=false){if(net55())return send55('z_finish',x);","if(window.sdRoom?.waiting())return;")
+    patch("function walk(training=false){\n training59=training===true", """function walk(training=false,shared=false){
+ if(window.sdRoom&&training!==true&&!shared)return sdRoom.group('fighters'+b().rounds.length,b().fighters,arr=>{b().fighters=arr;walk(false,true)})
+ training59=training===true""")
+    patch("function message(v){\n let a=b(),x=a.survivor", """function message(v,shared=false){
+ let a=b(),x=a.survivor
+ if(window.sdRoom&&!shared)return sdRoom.pick('bmessage',a.winner,v,x=>message(x,true))""")
+    patch("function home8(){", """function home8(){if(window.sdRoom){location.assign('/v2');return}""")
+    patch('function go(phase){reset();savePhase(phase);view()}',"""function go(phase){
+ if(window.sdRoom&&phase==='dressIntro')return sdRoom.pick('readylook',0,true,()=>{reset();savePhase(phase);view()})
+ reset();savePhase(phase);view()}""")
+    patch('let mid=(t.width/2+4)+Math.random()*(92-t.width)',"""let mid=(t.width/2+4)+(window.sdRoom?sdRoom.random('mid'+j+'-'+n):Math.random())*(92-t.width)""")
+    patch("function resolve(ms){\n   if(!press)return", """function resolve(ms,shared=false){
+   if(!press)return
+   if(window.sdRoom&&!shared){
+    cancelAnimationFrame(raf)
+    return sdRoom.pick('stride'+j+String(n).padStart(2,'0')+a.tries,owner(j),ms,v=>resolve(v,true))
+   }""")
+    patch("delay(()=>a.round>15?go('pose'):walk(),h?470:330)", "delay(()=>a.round>15?go('pose'):walk(),h||window.sdRoom?470:330)")
+    patch("const arrows=['↑','→','↓','←'],seq=Array.from({length:h?8:4},()=>rnd(0,3))","const arrows=['↑','→','↓','←'],seq=Array.from({length:h?8:4},(_,l)=>window.sdRoom?Math.floor(4*sdRoom.random('code'+f.i+'-'+l)):rnd(0,3))")
+    patch("target=rnd(0,(spots||2)-1)","target=window.sdRoom?Math.floor((spots||2)*sdRoom.random('ring'+f.i)):rnd(0,(spots||2)-1)")
+    patch("if(!livePlayer&&!ring&&ms>=step)", "if(!livePlayer&&!ring&&ms>=step&&(!window.sdRoom||sdRoom.bot(owner(j))))")
+    patch("function openDev(){","function openDev(){if(window.sdRoom){alert('เปิดหน้าทดลองแยกจากห้องออนไลน์ที่หน้าหลัก');return}")
+    return doc

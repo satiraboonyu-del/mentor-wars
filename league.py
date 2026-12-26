@@ -236,7 +236,7 @@ def recruit_tick(s,t):
         s.pop('picked',None)
     elif not due and not all(p['done'] for p in ps):return
     if k=='confirm':
-        if not s.get('useNative'):
+        if not s.get('useNative') and not s.get('live128'):
             s['i']=12
             return enter(s,t)
         s.update(k='native128',i=10000,end=0,start=t,m=1)
@@ -255,7 +255,7 @@ def dispatch(path,b,token):
     with lock,closing(sqlite3.connect(str(path),timeout=8)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129 (code TEXT PRIMARY KEY, state TEXT, updated INTEGER)')
         t=int(time.time()*1000)
-        check(op in ('create','join','start','poll','play','score128','replay'))
+        check(op in ('create','join','start','poll','play','score128','replay','meet'))
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129_entry (entry TEXT PRIMARY KEY, op TEXT, code TEXT, token TEXT, created INTEGER)')
         entry=b.get('entry','')
         check(not entry or isinstance(entry,str) and re.fullmatch(r'[A-Za-z0-9_-]{24,100}',entry),'รหัสคำขอไม่ถูกต้อง')
@@ -270,7 +270,7 @@ def dispatch(path,b,token):
 
             code=secrets.token_hex(3).upper()
             while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(code,)).fetchone():code=secrets.token_hex(3).upper()
-            s=dict(useNative=b.get("useNative") is True,code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
+            s=dict(live128=b.get('live128') is True,useNative=b.get("useNative") is True,code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
         else:
             row=db.execute('SELECT state FROM dynasty129 WHERE code=?',(code,)).fetchone()
             check(row,'ไม่พบห้อง');s=json.loads(row[0])
@@ -283,6 +283,9 @@ def dispatch(path,b,token):
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
+        if op=='meet':
+            from sync128 import meet
+            return meet(db,s,me,b,t)
         if op=='replay':
             check(s['i']>=13 and len(s['p'])==3 and all(len(x['stars'])==4 for x in s['p']),'ต้องจัดค่ายครบก่อน')
             db.execute('CREATE TABLE IF NOT EXISTS replay2 (source TEXT PRIMARY KEY, dest TEXT UNIQUE)')
@@ -291,7 +294,7 @@ def dispatch(path,b,token):
                 check(me==0,'รอเจ้าของห้องสร้างสำเนาก่อน')
                 dest=secrets.token_hex(3).upper()
                 while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(dest,)).fetchone():dest=secrets.token_hex(3).upper()
-                new=dict(code=dest,useNative=False,replayLobby=True,k='lobby',i=-1,m=0,start=0,end=0,p=[],deck=s['deck'],pool=s['pool'],traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
+                new=dict(code=dest,live128=s.get('live128',False) or b.get('live128') is True,useNative=False,replayLobby=True,k='lobby',i=-1,m=0,start=0,end=0,p=[],deck=s['deck'],pool=s['pool'],traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
                 for x in s['p']:
                     y=player(x['name'],x['avatar'])
                     for key in ('profile','stars','cash','seen','fav','bot'):
@@ -321,8 +324,10 @@ def dispatch(path,b,token):
             check(me==0 and len(s['p'])>=2,'รอผู้เล่นอย่างน้อย 2 คน')
             if len(s['p'])==2:s['p'].append(dict(player('AI • Nova',7),bot=True))
             if s.pop('replayLobby',False):
-                s['i']=12
-                enter(s,t)
+                if s.get('live128'):s.update(k='native128',i=10000,end=0,start=t,m=1)
+                else:
+                    s['i']=12
+                    enter(s,t)
             else:recruit(s,t)
         def event_time(x,cap):
             # Client event age is bounded by the server clock; late network packets
@@ -352,12 +357,12 @@ def dispatch(path,b,token):
         elif t%60000<1000:db.execute('UPDATE dynasty129 SET updated=? WHERE code=?',(t,code))
         out={k:v for k,v in s.items() if k not in ('p','traps','aiBid','pool','aiNext','archive')}
         if 'pool' in s:
-            known=set(p['seen'])|{v for x in s['p'] for v in x['stars']}
+            known=set(s['deck']) if s['k']=='native128' else set(p['seen'])|{v for x in s['p'] for v in x['stars']}
             out['pool']={v:x if int(v) in known else dict(pic=x['pic']) for v,x in s['pool'].items()}
             if s['i'] < -1:out['archive']=s['archive']
         out.update(me=me,now=t,error=error,p=[])
         for a,x in enumerate(s['p']):
-            info={k:x[k] for k in ('name','avatar','profile','stars','cash','gear','scores','star','done') if k in x}
+            info={k:x[k] for k in ('name','avatar','profile','stars','cash','gear','scores','star','done','bot') if k in x}
             if a==me:info.update({k:v for k,v in x.items() if k!='key'})
             out['p'].append(info)
         if s['m']==8 and s['k'] in ('third','pair'):
