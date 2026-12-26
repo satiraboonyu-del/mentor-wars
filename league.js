@@ -13,12 +13,13 @@ const instructions=['','จับจังหวะชัตเตอร์ใ�
 const palette=['#8edbff','#ff9dd6','#ffdc86'],arrows=['↑','→','↓','←'],icon=['💎','✨','💜','💛','🔥','🌙','❤️','🌟']
 const formats={flower:'ให้ดอกไม้',hug:'กอด',kiss:'สารภาพรัก',throne:'THE THRONE',photo:'กดชัตเตอร์',walk:'ก้าว',runway:'เดินแบบ',battle:'ดวลท่าโพส',spot:'เก็บจังหวะ',cue:'SELL THE STORY',interview:'TOP 3 INTERVIEW'}
 const cash=n=>n.toLocaleString('en-US'),image=id=>'<img alt="" src="'+portrait({pic:id})+'">',face=id=>'<img alt="" src="'+avatarArt(id)+'">',btn=(label,v=0,c='gold wide129')=>'<button class="'+c+'" data-v="'+v+'">'+label+'</button>'
-const code=(url.get('room')||'').toUpperCase(),saved=key=>{try{return localStorage.getItem(key)}catch{return ''}}
+const invite=url.has('invite'),code=(url.get('room')||'').toUpperCase(),saved=key=>{try{return localStorage.getItem(key)}catch{return ''}}
 const save=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
 const session=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key);if(value===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,value)}catch{}}
-let ticket=session('sd129:'+code)||saved('sd129:'+code),state,offset=0,seq=0,avatar=Math.max(0,Math.min(7,Number(saved('sd129avatar'))||0)),fail=0,next=0,busy=false,pending=[],signature='',lastCue='',lockUntil=0,stamp=0
+let ticket=session('sd129:'+code)||(!invite?saved('sd129:'+code):''),state,offset=0,seq=0,avatar=Math.max(0,Math.min(7,Number(saved('sd129avatar'))||0)),fail=0,next=0,busy=false,pending=[],signature='',lastCue='',lockUntil=0,stamp=0
 let entryAttempt=null,retryPacket=null,rendered='',connection='',lastSync=0
 try{const x=JSON.parse(session('sd129entry'));if(!ticket&&x&&['create','join'].includes(x.op)&&(!code||x.code===code))entryAttempt=x}catch{}
+if(ticket&&code)session('sd129:'+code,ticket)
 const rapidKinds=['dance','flash','stars','duel']
 const now=()=>Date.now()+offset,age=()=>Math.max(0,now()-state.start)
 const connHtml='<div id="conn129" role="status" aria-live="polite"></div>'
@@ -98,7 +99,7 @@ function setup(){
   const data=formData();if(!data){$('editDirector129').click();return}
   let room=$('code129').value.trim().toUpperCase()
   if(op==='join'&&!/^[A-Z0-9]{6}$/.test(room)){notice('กรุณาใส่รหัสห้อง 6 ตัว');$('code129').focus();return}
-  if(op==='join'&&(session('sd129:'+room)||saved('sd129:'+room)))return location.assign('/v129?online=1&room='+encodeURIComponent(room))
+  if(op==='join'&&(session('sd129:'+room)||(!invite&&saved('sd129:'+room))))return location.assign('/v129?online=1&room='+encodeURIComponent(room))
   soundSafe(unlock45);notice(op==='create'?'กำลังสร้างห้อง…':'กำลังเข้าห้อง…')
   entryAttempt={op,code:room,...data,entry:entryId()}
   session('sd129entry',JSON.stringify(entryAttempt))
@@ -162,7 +163,7 @@ async function request(b){
    if(res.status===400){
     if(b.op==='poll'&&['ไม่พบห้อง','กรุณาเข้าห้องใหม่'].includes(r.error)){
      const room=state?.code||code
-     try{localStorage.removeItem('sd129:'+room)}catch{}
+     try{if(saved('sd129:'+room)===ticket)localStorage.removeItem('sd129:'+room)}catch{}
      session('sd129:'+room,null);ticket='';state=null;retryPacket=null;pending=[];rendered='';connection='';setup();put('directorError129',r.error+' · โปรดเลือกห้องอีกครั้ง')
     }else if(b.op==='create'||b.op==='join'){
      entryAttempt=null;session('sd129entry',null);entryControls();fail=0;connectionStatus('')
@@ -176,7 +177,7 @@ async function request(b){
   if(!r.p?.[r.me]||!Number.isFinite(r.now)||!Number.isInteger(r.i))throw Error('invalid response')
   if(r.token){
    ticket=r.token;entryAttempt=null;session('sd129entry',null);session('sd129:'+r.code,ticket)
-   save('sd129:'+r.code,ticket);save('sd129room',r.code);save('sd129name',r.p[r.me].name);save('sd129avatar',String(r.p[r.me].avatar));save('director129',JSON.stringify(r.p[r.me].profile))
+   if(!invite||!saved('sd129:'+r.code))save('sd129:'+r.code,ticket);save('sd129room',r.code);save('sd129name',r.p[r.me].name);save('sd129avatar',String(r.p[r.me].avatar));save('director129',JSON.stringify(r.p[r.me].profile))
    try{history.replaceState(null,'','/v129?online=1&room='+r.code)}catch{}
   }
   let received=Date.now(),diff=r.now-(received+t)/2
@@ -285,7 +286,7 @@ function draw(){
  teams();connectionStatus(connection)
  footer()
  if($('start129'))$('start129').onclick=()=>{if(state.p.length<2)return;disable($('start129'),true);notice('กำลังเริ่มซีซัน…');if(!pending.some(q=>q.op==='start'))pending.push({op:'start'});pump()}
- if($('copy129'))$('copy129').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);notice('คัดลอกลิงก์แล้ว')}catch{prompt('คัดลอกลิงก์',location.href)}}
+ if($('copy129'))$('copy129').onclick=async()=>{const link=new URL(location.href);link.searchParams.set('invite','1');try{await navigator.clipboard.writeText(link.href);notice('คัดลอกลิงก์แล้ว')}catch{prompt('คัดลอกลิงก์',link.href)}}
  if($('again129'))$('again129').onclick=()=>location.assign('/v129?online=1')
  $('task129').onclick=e=>{let el=e.target.closest('button[data-v]');if(el)play(+el.dataset.v+(s.k==='auction'?state.price:0))}
  scrollTo(0,0)
