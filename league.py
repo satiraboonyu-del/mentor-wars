@@ -255,7 +255,7 @@ def dispatch(path,b,token):
     with lock,closing(sqlite3.connect(str(path),timeout=8)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129 (code TEXT PRIMARY KEY, state TEXT, updated INTEGER)')
         t=int(time.time()*1000)
-        check(op in ('create','join','start','poll','play','score128','replay','meet'))
+        check(op in ('create','join','start','poll','play','score128','replay','meet','wardrobe'))
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129_entry (entry TEXT PRIMARY KEY, op TEXT, code TEXT, token TEXT, created INTEGER)')
         entry=b.get('entry','')
         check(not entry or isinstance(entry,str) and re.fullmatch(r'[A-Za-z0-9_-]{24,100}',entry),'รหัสคำขอไม่ถูกต้อง')
@@ -283,6 +283,9 @@ def dispatch(path,b,token):
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
+        if op=='wardrobe':
+            from sync128 import wardrobe
+            return wardrobe(db,s,me,b,t)
         if op=='meet':
             from sync128 import meet
             return meet(db,s,me,b,t)
@@ -328,7 +331,12 @@ def dispatch(path,b,token):
                 else:
                     s['i']=12
                     enter(s,t)
-            else:recruit(s,t)
+            else:
+                recruit(s,t)
+                if s.get('live128') and b.get('practice') is True:
+                    # Only new rehearsal rooms bypass scouting and bidding.
+                    for i,x in enumerate(s['p']):x['stars']=s['deck'][4*i:4*i+4]
+                    s.update(k='native128',i=10000,end=0,start=t,m=1,practice=True)
         def event_time(x,cap):
             # Client event age is bounded by the server clock; late network packets
             # cannot extend the visible game deadline or travel back to another stage.

@@ -97,13 +97,31 @@ def wire(doc):
  if(window.sdRoom)return sdRoom.group('coach',teams.map((_,i)=>stars.map((p,j)=>owner(j)===i?p.s:null)),xs=>{
  stars.forEach((p,j)=>p.s=xs[owner(j)][j]);go('intro')})
  go('intro')""")
-    patch("if(!open().length){g[3]=free()[0];done=true;", """if(!open().length&&window.sdRoom){done=true
- return sdRoom.group('gear'+r,teams.map(()=>g.slice(0,3)),(votes,arrived)=>{
- g.length=0
- const priority=all.slice().sort((x,y)=>arrived.indexOf(sdRoom.local(sdRoom.source(owner(x))))-arrived.indexOf(sdRoom.local(sdRoom.source(owner(y)))))
- for(const x of priority){let k=votes[owner(x)][x];g[x]=free().includes(k)?k:free()[0]}
- g[3]=free()[0];s.lastRound=r;refresh();go('recap')})}
- if(!open().length){g[3]=free()[0];done=true;""")
+    after('grab114=take;refresh()',"""
+  if(window.sdRoom){
+   const run=epoch,owners=all.map(j=>sdRoom.seat(owner(j)))
+   let pending=null,sending=false
+   grab114=(j,k)=>{if(active&&!done&&open().includes(j)&&free().includes(k)){pending={model:j,item:k};pollGear()}}
+   async function pollGear(){
+    if(sending||done||run!==epoch)return
+    sending=true
+    const pick=pending;pending=null
+    try{
+     const q=await sdRoom.post({op:'wardrobe',round:r,owners,...pick})
+     if(run!==epoch)return
+     const ms=q.now-q.opens
+     active=ms>=0
+     if(pick&&q.gear[pick.model]===pick.item)note45(520+pick.item*90)
+     g.splice(0,g.length,...q.gear);refresh()
+     live('call114',ms<0?'เตรียมตัว · '+Math.ceil(-ms/1000):'เลือก'+(r?'รองเท้า':'ชุด')+' · '+Math.max(0,Math.ceil(15-ms/1000))+' วิ')
+     if(!g.includes(null)){done=true;s.lastRound=r;save();live('call114','ครบทั้ง 4 คน');delay(()=>go('recap'),1300);return}
+    }catch(err){if(run===epoch)live('call114','กำลังเชื่อมต่อใหม่');if(!pending)pending=pick}
+    finally{sending=false}
+    if(run===epoch&&!done)delay(pollGear,pending?100:400)
+   }
+   pollGear();return
+  }
+ """)
     patch("if(auto)s.order=shuffle8(ids);go('standby')","if(auto)s.order=shuffle8(ids);if(window.sdRoom)return sdRoom.pick('order',i,s.order,x=>{s.order=x;go('standby')});go('standby')")
     after("s.results[j]={walk,pose,delta,ms:Math.round(ms),points:walk+pose}",""";if(window.sdRoom)return sdRoom.pick('pose'+j,owner(j),s.results[j],x=>{s.results[j]=x;go('finish')})""")
     # Mission 8
@@ -138,3 +156,25 @@ def wire(doc):
     patch("if(!livePlayer&&!ring&&ms>=step)", "if(!livePlayer&&!ring&&ms>=step&&(!window.sdRoom||sdRoom.bot(owner(j))))")
     patch("function openDev(){","function openDev(){if(window.sdRoom){alert('เปิดหน้าทดลองแยกจากห้องออนไลน์ที่หน้าหลัก');return}")
     return doc
+
+def wardrobe(db,s,seat,b,t):
+    r=b.get('round')
+    owners=b.get('owners')
+    if not (s.get('live128') and s['k']=='native128' and type(r)==int and r in (0,1) and isinstance(owners,list) and len(owners)==3 and all(type(x)==int and x in range(3) for x in owners)):
+        raise ValueError('ข้อมูลการเลือกไม่ถูกต้อง')
+    db.execute('CREATE TABLE IF NOT EXISTS wardrobe128(room TEXT,collection INTEGER,owners TEXT,gear TEXT,opens INTEGER,PRIMARY KEY(room,collection))')
+    key=(s['code'],r)
+    db.execute('INSERT OR IGNORE INTO wardrobe128 VALUES(?,?,?,?,?)',(*key,json.dumps(owners),'[null,null,null,null]',t+3000))
+    who,old,start=db.execute('SELECT owners,gear,opens FROM wardrobe128 WHERE room=? AND collection=?',key).fetchone()
+    owners=json.loads(who)
+    g=json.loads(old)
+    j,k=b.get('model'),b.get('item')
+    def free():return [v for v in range(4) if v not in g]
+    if start<=t<start+15000 and type(j)==int and j in range(3) and owners[j]==seat and type(k)==int and k in free() and g[j] is None:
+        g[j]=k
+    for i,owner in enumerate(owners):
+        if g[i] is None and (t>=start+15000 or s['p'][owner].get('bot') and t>=start+2200+i*420):
+            g[i]=free()[0]
+    if None not in g[:3] and g[3] is None:g[3]=free()[0]
+    if json.dumps(g)!=old:db.execute('UPDATE wardrobe128 SET gear=? WHERE room=? AND collection=?',(json.dumps(g),*key))
+    return dict(gear=g,now=t,opens=start)

@@ -32,7 +32,11 @@ window.beginNative128=(room,token)=>{
  draft={colorIndex:me,avatar:own.avatar,avatarIndex:own.avatarIndex}
  document.body.classList.remove('league');app.classList.remove('recruiting128');app.removeAttribute('data-verbatim')
  for(const id of ['bar8','menu7','back7','saved'])if($(id))$(id).style.display=''
- if(room.live128){for(const id of ['fav8','fillDialog50'])if($(id)?.open)$(id).close();const status=document.createElement('button');document.querySelector('header').append(status);connect128(room,token,order,status);save();render();return}
+ if(room.live128){for(const id of ['fav8','fillDialog50'])if($(id)?.open)$(id).close();const status=document.createElement('button');document.querySelector('header').append(status);connect128(room,token,order,status);save()
+ const resume=G.pending128
+ if(resume?.mission===campaignNo54()&&G.stage==='campaign'){sdRoom.results(resume.data,resume.shield);return}
+ if(G.stage==='academy'&&G.start128){sdRoom.academy(G.start128,v=>{G.stage=v;save();render()});return}
+ render();return}
  const bar=document.createElement('button'),panel=document.createElement('dialog')
  document.body.append(panel);document.querySelector('header').append(bar)
  bar.textContent='ห้อง '+room.code+' · คะแนนร่วม'

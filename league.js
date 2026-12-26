@@ -205,7 +205,10 @@ async function request(b){
   else if(fail||Math.abs(diff-offset)>1800)offset=diff
   fail=0;lastSync=received;connectionStatus('');success=true
   if(r.k==='native128'){
-   state=null;pending=[];clearTimeout(next);window.beginNative128(r,ticket);return
+   pending=[];clearTimeout(next);
+   try{window.beginNative128(r,ticket);state=null}
+   catch(err){console.error('V128 startup',err);window.nativeStarted=false;app.hidden=false;app.innerHTML='<section class="panel"><h2>เปิดฉากไม่สำเร็จ</h2><button onclick="location.reload()">กลับเข้าห้องเดิม</button></section>';ticket=''}
+   return
   }
   const changed=state?.i!==r.i||state?.code!==r.code
   state=r;seq=Math.max(seq,r.p[r.me].seq||0)
@@ -365,7 +368,7 @@ function task(){
  let s=state,{k,m,j}=s,p=s.p[s.me]
  const card=(i,sub='')=>image(i)+names[i]+'<small>'+sub+'</small>'
  if(k==='lobby'&&s.replayLobby)return '<h2>MISSION 01 · ICONIC SHOT</h2><p>ค่ายเดิม · เริ่มคะแนนใหม่ · ห้อง '+s.code+'</p><p>ให้เพื่อนเปิดสำเนาจากห้องเดิมก่อนเริ่ม</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่ม')
- if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':s.live128?'<p>V.2 · V128 ออนไลน์</p>':'<p>V.2 · ห้องรุ่นเดิม</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่มซีซัน')
+ if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':s.live128?'<p>V.2 · V128 ออนไลน์</p>':'<p>V.2 · ห้องรุ่นเดิม</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>'+(s.live128?'<button id="fast128" class="wide129">ซ้อมออนไลน์ · จัดค่ายอัตโนมัติ เริ่ม Mission 1</button>':''):'รอเจ้าของห้องเริ่มซีซัน')
  if(k==='scout')return '<p>ประมูลตามลำดับนี้ · คนละ 10,000 G · ครบค่ายละ 4 คน</p><div class="grid129 four129">'+s.deck.map(i=>'<div class="mini129">'+card(i)+'</div>').join('')+'</div>'
  if(k==='auction')return stage(image(s.lot),names[s.lot]+' · '+(j+1)+'/12')+'<h2 id="price129"></h2><div id="bid129">'+[100,500,1000].map(v=>btn('+'+cash(v),v,'gold')).join('')+'</div><p>งบ '+cash(p.cash)+' G · '+p.stars.map(i=>names[i]).join(' / ')+'</p><small>บิดช่วง 3 วินาทีสุดท้าย ต่อเวลาเป็น 4 วินาที</small>'
  if(k==='academy'){
@@ -420,6 +423,11 @@ function draw(){
  teams();connectionStatus(connection)
  footer()
  if($('start129'))$('start129').onclick=()=>{if(state.p.length<2)return;disable($('start129'),true);notice('กำลังเริ่มซีซัน…');if(!pending.some(q=>q.op==='start'))pending.push({op:'start'});pump()}
+ if($('fast128'))$('fast128').onclick=()=>{
+  if(state.p.length<2||pending.some(q=>q.op==='start'))return
+  disable($('fast128'),true);disable($('start129'),true)
+  pending.push({op:'start',practice:true});pump()
+ }
  if($('copy129'))$('copy129').onclick=async()=>{const link=new URL(location.href);link.searchParams.set('invite','1');try{await navigator.clipboard.writeText(link.href);notice('คัดลอกลิงก์แล้ว')}catch{prompt('คัดลอกลิงก์',link.href)}}
  if($('again129'))$('again129').onclick=()=>location.assign('/v2?online=1')
  $('task129').onclick=e=>{let el=e.target.closest('button[data-v]');if(el)play(+el.dataset.v+(s.k==='auction'?state.price:0))}
@@ -429,7 +437,7 @@ function put(id,text){let a=$(id);if(a&&a.textContent!==text)a.textContent=text}
 function refresh(){
  const s=state,p=s.p[s.me]
  if(s.i < -1)return recruitRefresh(s)
- if(s.k==='lobby'){teams();disable($('start129'),s.p.length<2||pending.some(q=>q.op==='start')||retryPacket?.op==='start')}
+ if(s.k==='lobby'){teams();disable($('fast128'),s.p.length<2||pending.some(q=>q.op==='start')||retryPacket?.op==='start');disable($('start129'),s.p.length<2||pending.some(q=>q.op==='start')||retryPacket?.op==='start')}
  s.p.forEach((x,i)=>put('line129'+i,s.k==='lobby'?(i?'พร้อม':'เจ้าของห้อง'):s.k==='auction'?x.stars.length+'/4 · '+x.cash+' G':(names[x.star]||'')+(x.done?' ✓':'')))
  if(s.k==='auction'){
   put('price129',cash(s.price)+' G · '+(s.leader<0?'เปิดประมูล':s.p[s.leader].name))

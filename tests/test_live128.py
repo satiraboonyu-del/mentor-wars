@@ -36,3 +36,24 @@ class Live128(unittest.TestCase):
    self.assertTrue(r['live128'])
    self.assertEqual(r['k'],'native128')
    self.assertIsNone(league.dispatch(path,dict(op='meet',phase='results1',code=copy['code'],move={'0':0}),copy['token'])['values'])
+ def test_rehearsal_and_item_race(self):
+  from unittest.mock import patch
+  with tempfile.TemporaryDirectory() as tmp,patch.object(league.time,'time',return_value=1900000000) as clock:
+   path=tmp+'/test.db'
+   h=league.dispatch(path,dict(op='create',live128=True,name='A'),'')
+   code=h['code']
+   tokens=[h['token']]+[league.dispatch(path,dict(op='join',code=code,name=n),'')['token'] for n in ('B','C')]
+   def call(i,op,**kw):return league.dispatch(path,dict(code=code,op=op,**kw),tokens[i])
+   r=call(0,'start',practice=True)
+   self.assertEqual(r['k'],'native128')
+   self.assertEqual(len(set(v for p in r['p'] for v in p['stars'])),12)
+   def pick(i,j,k):return call(i,'wardrobe',round=0,owners=[1,2,0],model=j,item=k)['gear']
+   self.assertEqual(pick(0,2,1),[None]*4)
+   clock.return_value+=3
+   self.assertEqual(pick(0,2,1),[None,None,1,None])
+   self.assertEqual(pick(1,0,1),[None,None,1,None])
+   self.assertEqual(pick(2,0,3),[None,None,1,None])
+   self.assertEqual(pick(1,0,2),[2,None,1,None])
+   clock.return_value+=16
+   self.assertEqual(pick(2,1,3),[2,0,1,3])
+   self.assertEqual(call(0,'poll')['p'][0]['stars'],r['p'][0]['stars'])
