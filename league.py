@@ -82,7 +82,7 @@ def bid(s,i,v,now):
     p=s['p'][i]
     check(len(p['stars'])<4 and s['leader']!=i and s['price']<v<=p['cash'] and v%100==0,'มีผู้เสนอราคาสูงกว่า หรือวงเงินไม่พอ')
     s.update(leader=i,price=v)
-    if s['end']-now<3000:s['end']=now+4000
+    if s['end']-now<=3000:s['end']=now+4000
 def tick(s,now):
     k=s['k']
     if k in ('end','lobby'):return
@@ -163,6 +163,86 @@ def act(s,i,v,t):
     else:return
     if k not in ('cue','interview') and earn>0:p['hits']+=1
     p.update(last=t,points=max(0,p['points']+earn),feedback='✓' if earn>0 else '✕',mark=t)
+def recruit(s,t):
+    ids=random.sample(range(40),20)
+    ranks=list('XXSSSAAAABBBBBBFFFFF'); random.shuffle(ranks)
+    pool={}
+    for i,r,pic in zip(ids,ranks,random.sample(range(40),20)):
+        lo={'X':65,'S':58,'A':51,'B':44,'F':37}[r]
+        a=[random.randint(lo,lo+14) for _ in range(6)]
+        j=random.randrange(6);a[j]+=8;a[(j+3)%6]-=5
+        pool[str(i)]=dict(pic=pic,rank='SS' if r=='X' else r,s=a,other=[random.randint(25,60),random.randint(lo,lo+14),random.randint(lo,lo+14)],ego=random.randint(20,65),ambition=random.randint(35,80),effort=random.randint(35,80))
+    s.update(i=-1000,deck=ids,greetings=ids.copy(),pool=pool,archive=[],quotes=random.sample(range(40),20),order=[],j=-1)
+    for p in s['p']:p.update(seen=[],fav=[],done=False)
+    phase(s,'scout',t,90)
+
+def phase(s,k,t,duration):
+    s.update(i=s['i']+1,k=k,start=t,end=t+duration*1000)
+    for p in s['p']:p.update(done=bool(p.get('bot')),mark=0,blocked=0)
+    if k=='auction':
+        s['j']+=1
+        s.update(lot=s['deck'][s['j']],leader=-1,price=0,feed=[],extensions=0,aiBid=random.randint(9,32)*100,aiNext=t+5000)
+        for p in s['p']:p['done']=len(p['stars'])>=4 or p['cash']<100
+    if k=='fill':
+        s['turn']=next(i for i in s['order'] if len(s['p'][i]['stars'])<4)
+        s['end']=t+(1500 if s['p'][s['turn']].get('bot') else 30000)
+
+def recruit_action(s,i,b,t):
+    k=s['k'];p=s['p'][i];v=int(b.get('v',-1));cmd=b.get('cmd')
+    if cmd=='fav':
+        check(v in s['deck'])
+        if v in p['fav']:p['fav'].remove(v)
+        else:p['fav'].append(v)
+        return
+    check(not p['done'])
+    if cmd=='ready' and k in ('scout','sold','confirm'):
+        p['done']=True
+    elif k=='scout':
+        check(v in s['deck'] and len(p['seen'])<4 and v not in p['seen'])
+        p['seen'].append(v)
+    elif k=='auction':
+        check(i!=s['leader'])
+        if cmd=='pass':p['done']=True;v=None
+        else:
+            if s['end']-t<=3000:s['extensions']+=1
+            bid(s,i,v,t)
+        s['feed'].insert(0,dict(i=i,amount=v,left=math.ceil((s['end']-t)/1000),duration=15))
+    elif k=='fill':
+        check(s['turn']==i and v in s['deck'] and all(v not in x['stars'] for x in s['p']))
+        p['stars'].append(v);s['picked']=True;s['end']=t
+    else:check(False)
+
+def recruit_tick(s,t):
+    k=s['k'];ps=s['p'];due=t>=s['end']
+    if k=='auction':
+        if not due and ps[2].get('bot') and not ps[2]['done'] and s['leader']!=2 and t>=s['aiNext']:
+            v=s['price']+100
+            recruit_action(s,2,dict(v=v,cmd='pass' if v>min(ps[2]['cash'],s['aiBid']) else 'bid'),t)
+            s['aiNext']=t+random.randint(1,3)*1000
+        if not due and (s['extensions'] or any(not p['done'] and i!=s['leader'] for i,p in enumerate(ps))):return
+        w=s['leader']
+        if w>=0:
+            ps[w]['cash']-=s['price'];ps[w]['stars'].append(s['lot'])
+        s['archive'].append(dict(id=s['lot'],w=w,price=s['price'],feed=s['feed']))
+        return phase(s,'sold',t,8 if w>=0 else 4)
+    if k=='fill':
+        if not due:return
+        p=ps[s['turn']]
+        if not s.get('picked'):
+            p['stars'].append(random.choice([v for v in s['deck'] if all(v not in x['stars'] for x in ps)]))
+        s.pop('picked',None)
+    elif not due and not all(p['done'] for p in ps):return
+    if k=='confirm':
+        s['i']=12
+        return enter(s,t)
+    if k=='scout':random.shuffle(s['deck'])
+    waiting=[i for i,x in enumerate(ps) if len(x['stars'])<4]
+    if k!='fill' and len(waiting)>1 and s['j']+1<len(s['deck']):return phase(s,'auction',t,15)
+    if waiting:
+        if not s['order']:s['order']=sorted(waiting,key=lambda i:-ps[i]['cash'])
+        return phase(s,'fill',t,30)
+    phase(s,'confirm',t,12)
+
 def dispatch(path,b,token):
     code=str(b.get('code','')).upper()
     op=b.get('op')
@@ -197,18 +277,24 @@ def dispatch(path,b,token):
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
-        old=s['i'],s.get('price')
-        tick(s,t)
+        old=s['i'],s.get('price'),len(s.get('feed',[]))
+        if s['i'] < -1:recruit_tick(s,t)
+        else:tick(s,t)
         error=''
         if op=='start' and s['i']==-1:
             check(me==0 and len(s['p'])>=2,'รอผู้เล่นอย่างน้อย 2 คน')
             if len(s['p'])==2:s['p'].append(dict(player('AI • Nova',7),bot=True))
-            enter(s,t)
+            recruit(s,t)
         def event_time(x,cap):
             # Client event age is bounded by the server clock; late network packets
             # cannot extend the visible game deadline or travel back to another stage.
             return max(t-cap,min(t,s['start']+int(x.get('age',x.get('v',t-s['start']) if s['k'] in bars else t-s['start']))))
-        if op=='play' and s['k'] in taps and b.get('i')==s['i']:
+        if op=='play' and s['i'] < -1 and b.get('i')==s['i'] and int(b.get('seq',0))>p['seq']:
+            p['seq']=int(b['seq'])
+            try:recruit_action(s,me,b,t)
+            except ValueError as e:error=str(e)
+            recruit_tick(s,t)
+        elif op=='play' and s['k'] in taps and b.get('i')==s['i']:
             batch=b.get('batch',[b])
             check(isinstance(batch,list) and len(batch)<=12)
             for x in batch:
@@ -222,10 +308,14 @@ def dispatch(path,b,token):
             p['seq']=int(b['seq'])
             try:act(s,me,int(b.get('v',0)),event_time(b,GRACE) if s['k'] in timed else t)
             except ValueError as e:error=str(e)
-        if op!='poll' or old!=(s['i'],s.get('price')):
+        if op!='poll' or old!=(s['i'],s.get('price'),len(s.get('feed',[]))):
             db.execute('INSERT OR REPLACE INTO dynasty129 VALUES (?,?,?)',(code,json.dumps(s),t))
         elif t%60000<1000:db.execute('UPDATE dynasty129 SET updated=? WHERE code=?',(t,code))
-        out={k:v for k,v in s.items() if k not in ('p','traps','aiBid')}
+        out={k:v for k,v in s.items() if k not in ('p','traps','aiBid','pool','aiNext','archive')}
+        if 'pool' in s:
+            known=set(p['seen'])|{v for x in s['p'] for v in x['stars']}
+            out['pool']={v:x if int(v) in known else dict(pic=x['pic']) for v,x in s['pool'].items()}
+            if s['i'] < -1:out['archive']=s['archive']
         out.update(me=me,now=t,error=error,p=[])
         for a,x in enumerate(s['p']):
             info={k:x[k] for k in ('name','avatar','profile','stars','cash','gear','scores','star','done') if k in x}

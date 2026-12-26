@@ -1,0 +1,45 @@
+import sys,pathlib,tempfile,unittest
+from unittest.mock import patch
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
+import league
+class Recruitment(unittest.TestCase):
+ def test_all(self):
+  with tempfile.TemporaryDirectory() as d,patch.object(league.time,'time',return_value=1800000000) as clock:
+   path=d+'/db'
+   h=league.dispatch(path,dict(op='create',name='host'),'')
+   code=h['code'];tokens=[h['token']]+[league.dispatch(path,dict(op='join',name=n,code=code),'')['token'] for n in ['B','C']]
+   seq=[0]*3
+   def call(seat,op='poll',**fields):return league.dispatch(path,dict(op=op,code=code,**fields),tokens[seat])
+   state=call(0,'start')
+   def play(n,cmd,v=0):
+    nonlocal state
+    seq[n]+=1
+    state=call(n,'play',cmd=cmd,v=v,seq=seq[n],**{'i':state['i']})
+    return state
+   deck=state['deck'];self.assertEqual(len(set(deck)),20)
+   for v in deck[:4]:play(0,'scout',v)
+   self.assertTrue(play(0,'scout',deck[4])['error'])
+   self.assertIn('rank',state['pool'][str(deck[0])]);self.assertNotIn('rank',call(1)['pool'][str(deck[0])])
+   play(0,'fav',deck[2])
+   for i in range(3):play(i,'ready')
+   self.assertEqual(state['k'],'auction');self.assertEqual(state['end']-state['start'],15000)
+   self.assertEqual(call(0)['p'][0]['fav'],[deck[2]])
+   play(0,'bid',100);clock.return_value+=13;play(1,'bid',1100)
+   self.assertEqual(state['end']-state['now'],4000)
+   play(2,'pass');self.assertEqual(len(state['feed']),3)
+   clock.return_value+=5;state=call(1)
+   self.assertEqual(state['k'],'sold');self.assertEqual(state['p'][1]['cash'],8900)
+   for i in range(3):play(i,'ready')
+   while state['k']=='auction':
+    for i in range(3):play(i,'pass')
+    self.assertEqual(state['k'],'sold')
+    for i in range(3):play(i,'ready')
+   self.assertEqual(state['k'],'fill');self.assertEqual(state['turn'],0)
+   while state['k']=='fill':
+    v=next(x for x in deck if all(x not in p['stars'] for p in state['p']))
+    play(state['turn'],'pick',v)
+   self.assertEqual(state['k'],'confirm')
+   self.assertEqual(len({x for p in state['p'] for x in p['stars']}),12)
+   for i in range(3):play(i,'ready')
+   self.assertEqual(state['k'],'academy')
+if __name__=='__main__':unittest.main()

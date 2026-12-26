@@ -12,7 +12,7 @@ const titles=['STAR DISCOVERY','ICONIC SHOT','RULE THE RUNWAY','SELL THE STORY',
 const instructions=['','จับจังหวะชัตเตอร์ในช่องเขียว 5 ภาพ ยิ่งใกล้กลางยิ่งดี','เดิน 10 จังหวะ แล้วหยุดเวลาให้ใกล้ 10 วินาที','จำลูกศร 4 • 6 • 8 • 10 ตัว แล้วกดตามลำดับ กดผิดจะพักชั่วครู่','จับเวลา 15 วินาที 3 ครั้ง เวลาจะหายหลัง 4 วินาที','ดวลจังหวะ 5 รอบ แล้วกดรัว 2 รอบ','หา 💙 เท่านั้น ถ้าไม่มีให้รอ จากนั้นยิงเวทตอนปลอดภัย','เลือกชุดและรองเท้า เดิน 15 จังหวะ แล้วโพสให้ตรง 10 วินาที','สัมภาษณ์ • เก็บดาวบนบัลลังก์ • โชว์ 7 ซีน เก็บ 60% สุดท้าย']
 const palette=['#8edbff','#ff9dd6','#ffdc86'],arrows=['↑','→','↓','←'],icon=['💎','✨','💜','💛','🔥','🌙','❤️','🌟']
 const formats={flower:'ให้ดอกไม้',hug:'กอด',kiss:'สารภาพรัก',throne:'THE THRONE',photo:'กดชัตเตอร์',walk:'ก้าว',runway:'เดินแบบ',battle:'ดวลท่าโพส',spot:'เก็บจังหวะ',cue:'SELL THE STORY',interview:'TOP 3 INTERVIEW'}
-const cash=n=>n.toLocaleString('en-US'),image=id=>'<img alt="" src="'+portrait({pic:id})+'">',face=id=>'<img alt="" src="'+avatarArt(id)+'">',btn=(label,v=0,c='gold wide129')=>'<button class="'+c+'" data-v="'+v+'">'+label+'</button>'
+const cash=n=>n.toLocaleString('en-US'),image=id=>'<img alt="" src="'+portrait({pic:state?.pool?.[id]?.pic??id})+'">',face=id=>'<img alt="" src="'+avatarArt(id)+'">',btn=(label,v=0,c='gold wide129')=>'<button class="'+c+'" data-v="'+v+'">'+label+'</button>'
 const invite=url.has('invite'),code=(url.get('room')||'').toUpperCase(),saved=key=>{try{return localStorage.getItem(key)}catch{return ''}}
 const save=(key,value)=>{try{localStorage.setItem(key,value)}catch{}}
 const session=(key,value)=>{try{if(value===undefined)return sessionStorage.getItem(key);if(value===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,value)}catch{}}
@@ -128,6 +128,7 @@ function schedule(ms){
 function valid(q){
  if(!state)return false
  if(q.op==='start')return state.k==='lobby'
+ if(q.cmd==='fav')return q.i===state.i
  if(q.op!=='play'||q.i!==state.i||now()>=state.end+350||state.p[state.me].done)return false
  return (q.batch||[q]).some(x=>x.seq>state.p[state.me].seq)
 }
@@ -243,6 +244,102 @@ function chart(){
 function ring(inner,labels,vals){
  return '<div class="ring129"><div class="core129">'+inner+'</div>'+labels.map((x,i)=>{let a=Math.PI*2*i/labels.length+(labels.length===2?-Math.PI/2:0);return '<button id="pad129'+i+'" style="left:'+(50+39*Math.sin(a))+'%;top:'+(50-39*Math.cos(a))+'%" data-v="'+(vals?.[i]??i)+'">'+x+'</button>'}).join('')+'</div>'
 }
+let page128=0,offer128=100,view128='',liveKey128='',lastSecond128=-1
+function command128(cmd,v=0){
+ if(!state||state.i>=-1||now()>=state.end||pending.length>=24)return
+ soundSafe(unlock45)
+ pending.push({op:'play',cmd,v,i:state.i,seq:++seq})
+ if(!busy&&!fail)pump()
+}
+function stableHTML(id,html){const el=$(id);if(el&&el.last128!==html){el.innerHTML=html;el.last128=html}}
+function recruit128(s,mode){
+ const me=s.p[s.me],app={innerHTML:''},ix=[s.me,...s.p.map((_,i)=>i).filter(i=>i!==s.me)],local=i=>ix.indexOf(i)
+ const pool=s.deck.map(id=>({...s.pool[id],id,n:names[id]})),get=id=>pool.find(x=>x.id===id)
+ const feed=a=>a.map(x=>({...x,i:local(x.i)}))
+ const archive=s.archive.map(x=>({...x,w:local(x.w),name:names[x.id],feed:feed(x.feed)}))
+ const G={stage:s.k==='scout'?'audition':['fill','confirm'].includes(s.k)?'fill':'auction',teams:ix.map(i=>{let p=s.p[i];return {...p,colorIndex:i,money:p.cash,avatar:avatarArt(p.avatar),members:p.stars.map(get)}}),pool,index:s.j,scouts:4-me.seen.length,seen:me.seen.map(id=>s.deck.indexOf(id)),favorites46:me.fav,audPage45:page128,greetings45:s.deck.map(id=>greetings45[(s.greetings||s.deck).indexOf(id)]),bids125:s.quotes.map(v=>bids125[v]),bidArchive46:archive,lotResult:s.k==='sold'?archive.at(-1):null}
+ const r=archive.at(-1)
+ G.last=r?(r.w<0?r.name+' ยังไม่มีค่าย':r.name+' → '+G.teams[r.w].name+' ('+cash(r.price)+' G)'):''
+ const online8=()=>false,ensureGreetings45=()=>{},fillOrder50=()=>s.order.map(local),fillTurn50=()=>s.k==='confirm'?undefined:local(s.turn)
+ const remaining=()=>pool.filter(x=>!s.p.some(p=>p.stars.includes(x.id)))
+ const quote125=p=>esc(G.bids125[G.index]||'')
+ function summary28(){return '<div class="summary28"><b>แรงค์เริ่มต้นซีซันนี้</b>'+Object.entries(recruitment28).map(([rank,n])=>'<span>'+rank+' <strong>'+n+'</strong> คน</span>').join('')+'</div>'}
+ function stats(p){return ['ร้องเพลง','เต้น','แสดง','เดินแบบ','ถ่ายแบบ','นำเสนอ'].map((n,i)=>n+' '+p.s[i]).join(' • ')}
+function card(p,detail=false){return `<article><img class="memberPhoto" src="${portrait(p)}" alt="${esc(p.n)}"><h3>${esc(p.n)} ${detail?`<span class="rank">${p.rank}</span>`:''}</h3><small>${detail?stats(p):'ยังไม่เปิดทักษะ'}</small>${detail?details46(p):''}${G.stage==='auction'?`<div id="auctionFav46">${favButton46(p)}</div>`:''}</article>`}function teambar(){return `<div class="grid teamFrames">${G.teams.map((t,i)=>`<article class="teamFrame" style="border-color:${COLORS[t.colorIndex??i]}"><div class="teamHead">${t.avatar?`<img src="${esc(t.avatar)}" alt="เมเทอร์">`:''}<div><b style="color:${COLORS[t.colorIndex??i]}">${esc(t.name)}</b><br><small style="color:${COLORS[t.colorIndex??i]}">ทีมสี${COLOR_NAMES[t.colorIndex??i]}</small></div></div><p>${t.members.length}/4 คน • <b style="color:${COLORS[t.colorIndex??i]}">${cash(t.money)} G</b></p><div class="teamRoster">${Array.from({length:4},(_,j)=>{let p=t.members[j],fresh=p&&G.lotResult?.w===i&&G.lotResult.id===p.id;return `<div class="teamSlot ${fresh?'new':''}">${p?`<img src="${portrait(p)}" alt="${esc(p.n)}"><b>${esc(p.n)} · ${p.rank||"?"}</b>${fresh?'<br><span class="rank">★ สมาชิกใหม่</span>':''}`:'<small>＋<br>ว่าง</small>'}</div>`}).join('')}</div></article>`).join('')}</div>`}
+function blindCard28(p){
+ const known=G.seen.includes(G.pool.findIndex(m=>m.id===p.id))&&p.s
+ return `<article class="audCard"><img class="memberPhoto" src="${portrait(p)}" alt="${esc(p.n)}">
+ <h3>${esc(p.n)} ${favButton46(p)}</h3>
+ ${known?`<b class="rank">${p.rank}</b><p>${stats(p)}</p>${details46(p)}`:'<p>🔒 ยังไม่ได้ Scout</p>'}
+ <button class="gold" onclick="pickMember(${p.id})">เลือกเข้าทีม</button></article>`
+}
+function fillView50(){let turn=fillTurn50(),left=remaining(),t=G.teams[turn];app.innerHTML=`<button onclick="showFav8()">★ รายการโปรด</button><h1>👥 จัดทีมให้ครบ 4 คน</h1><section class="panel"><h2>เลือกสมาชิกที่เหลือ</h2><p>เลือกฟรีจนครบ 4 คน • เห็นแรงค์เฉพาะคนที่ Scout ไว้ • หากเหลือหลายทีม ทีมที่มีเงินมากสุดเลือกก่อน</p>${fillOrder50().map((i,j)=>`<p style="color:${COLORS[G.teams[i].colorIndex??i]}">${j+1}. ${esc(G.teams[i].name)} • ${cash(G.teams[i].money)} G • ${G.teams[i].members.length}/4 ${i===turn?' ← กำลังเลือก':''}</p>`).join('')}</section>${t?`<h2 style="color:${COLORS[t.colorIndex??turn]}">ถึงคิว ${esc(t.name)}</h2>`:'<h2>✓ ทุกทีมครบแล้ว</h2>'}${turn===0?`<div class="audGrid">${left.map(blindCard28).join('')}</div>`:turn!==undefined?`<p>รอ ${esc(t.name)} เลือกสมาชิก</p>`:`<button class="gold" onclick="finishFill()">ยืนยันทีม • ไป Academy</button>`}<h2>สรุปทีม</h2>${teambar()}`}
+function audition45(){ensureGreetings45();const perPage=Math.ceil(G.pool.length/2);let pg=Math.max(0,Math.min(1,G.audPage45||0));let names=['ร้องเพลง','เต้น','แสดง','เดินแบบ','ถ่ายแบบ','นำเสนอ'];app.innerHTML=`<h1>BLIND AUDITION</h1>${summary28()}<button onclick="showFav8()">★ รายการโปรด</button><section class="panel row audNav"><div><h2>รอบ ${pg+1}/2 • คนที่ ${pg*perPage+1}–${(pg+1)*perPage}</h2><small>ผู้เข้าแข่งขัน ${G.pool.length} คน • เปิดแรงก์และทักษะด้วย Scout</small></div><b>🔎 Scout เหลือ ${G.scouts}/${G.scouts+G.seen.length} • ⭐ Favorite ${(G.favorites46||[]).length}</b></section><div class="audGrid">${G.pool.slice(pg*perPage,(pg+1)*perPage).map((p,j)=>{let i=pg*perPage+j,seen=G.seen.includes(i);return `<article class="audCard"><img class="memberPhoto" src="${portrait(p)}" alt="${esc(p.n)}"><span class="rankBox" style="--rankColor:${seen?({SS:'#ffe17b',S:'#f4a9ec',A:'#80d3ff',B:'#b9c3ca',F:'#ff8f98'}[p.rank]||'#ccc'):'#aaa'}">${seen?p.rank:'?'}</span><h3>${esc(p.n)}</h3><div class="greeting">💬 <b>ถึงเมเทอร์</b><br>${esc(G.greetings45[i])}</div>${seen?`<div class="skillTiles">${p.s.map((v,k)=>`<div class="skillTile"><span>${icon45[k]} ${names[k]}</span><b>${v}</b></div>`).join('')}</div>${details46(p)}`:'<small>🔒 เปิดข้อมูลทักษะด้วย Scout</small>'}${favButton46(p)}<button onclick="scout(${i})" ${seen||!G.scouts?'disabled':''}>${seen?'✓ เปิดข้อมูลแล้ว':'🔎 Scout'}</button></article>`}).join('')}</div><section class="panel row audNav"><button onclick="audPage45(0)" ${pg===0?'disabled':''}>‹ รอบแรก</button>${pg===0?'<button class="gold" onclick="audPage45(1)">รอบ 2 • อีก 8 คน ›</button>':`<button class="gold" onclick="setStage('auction')">เริ่มประมูล ›</button>`}</section>`}
+function details46(p){let a=p.other||[0,0,0];return `<div class="skillTiles">${[['🌟 ชื่อเสียง',a[0]],['✨ เสน่ห์',a[1]],['💪 ความมั่นใจ',a[2]]].map(([n,v])=>`<div class="skillTile"><span>${n}</span><b>${v}</b></div>`).join('')}</div><div class="trait46">🔒 อีโก้ • ความพยายามในการเรียนรู้ • ศักยภาพ • ความเข้ากันกับเมเทอร์</div>`}
+function fav46(id){return (G.favorites46||[]).includes(id)}
+function favButton46(p){return `<button class="fav46 ${fav46(p.id)?'on':''}" onclick="toggleFav46(${p.id})">${fav46(p.id)?'★ Favorite':'☆ Favorite'}</button>`}
+function history46(feed){return (feed||[]).map(x=>typeof x==='string'?`<p>${esc(x)}</p>`:`<div class="bid46" style="color:${COLORS[G.teams[x.i].colorIndex??x.i]}"><small>${Math.max(0,(x.duration??20)-x.left)} s</small><b>${esc(G.teams[x.i].name)}</b><strong>${x.amount==null?'PASS':cash(x.amount)+' G'}</strong></div>`).join('')||'<p>รอข้อเสนอแรก</p>'}
+function reveal8(p,t){
+ let color=COLORS[t.colorIndex],mate=t.members.find(x=>x.id!==p.id),other=G.teams.find(x=>x.name!==t.name),who='เมเทอร์'+esc(t.name),you=mate?esc(mate.n):other?'เมเทอร์'+esc(other.name):who;
+ let phrases=p.ego>=51?[`${who} คืนนี้ค่ายคุณได้ตัวเปิดโชว์แล้วค่ะ`,mate?`${you} ถ้าอยากยืนตรงกลาง เราคงต้องดวลกันสักรอบ`:`${you} จำชื่อนี้ไว้ค่ะ เราจะเจอกันในรอบชิง`]:p.ego>=35?[`${who} หนูขอลองคิวที่ยากที่สุดก่อนค่ะ`,mate?`${you} มาออกแบบตอนจบให้คนพูดถึงทั้งคืนกัน`:`${who} ให้ผลงานแรกเป็นคำขอบคุณนะคะ`]:[`ขอบคุณ${who} ที่เห็นแสงเล็ก ๆ ในตัวหนูค่ะ`,mate?`${you} พรุ่งนี้เจอกันห้องซ้อมก่อนใครนะ`:`${who} หนูยังมือสั่น แต่จะไม่ถอยค่ะ`];
+ let pt=(i,r)=>[163+Math.sin(i*Math.PI/3)*r,127-Math.cos(i*Math.PI/3)*r],poly=a=>a.map((v,i)=>pt(i,v*.89).join(',')).join(' ');
+ const line128=phrases[(p.id+t.members.length)%2]
+ return `<section class="join8 ${G.lotResult?'sold125':''}" style="--team8:${color}"><div><img src="${portrait(p)}" alt="${esc(p.n)}"><strong>${p.rank}</strong>${G.lotResult?'<div class="sub125">“'+line128+'”</div>':''}</div><div><small>NEW TALENT　 /　 EGO ${p.ego}</small><h2>${esc(p.n)} → ทีม${esc(t.name)}</h2>${G.lotResult?'':'<blockquote>“'+line128+'”</blockquote>'}<svg viewBox="0 0 326 260" aria-label="ทักษะ 6 ด้าน">${[20,40,60,80,100].map(v=>`<polygon points="${poly(Array(6).fill(v))}" stroke="#ffffff35" fill="none"/>`).join('')}${p.s.map((v,i)=>`<line x1="163" y1="127" x2="${pt(i,89)[0]}" y2="${pt(i,89)[1]}" stroke="#ffffff25"/>`).join('')}<polygon class="poly8" points="${poly(p.s)}" stroke="${color}" stroke-width="2.5" fill="${color}" fill-opacity=".35"/>${p.s.map((v,i)=>{let [x,y]=pt(i,112);return `<text x="${x}" y="${y}" fill="#fff" font-size="13" text-anchor="middle">${skill44[i]}<tspan x="${x}" dy="17" fill="${color}" font-weight="bold">${v} • ${grade8(v)}</tspan></text>`}).join('')}</svg></div></section>`
+}
+function favList8(){
+ return G.pool.filter(p=>fav46(p.id)).sort((a,b)=>a.id-b.id).map(p=>{let t=G.teams.find(t=>t.members.some(m=>m.id===p.id)),now=G.stage==='auction'&&!G.lotResult&&G.pool[G.index]?.id===p.id,past=G.bidArchive46?.some(x=>x.id===p.id)||G.stage==='fill',color=t?COLORS[t.colorIndex]:now?'#ffdf90':'#cdc5d6';
+ return `<div class="favItem8" style="border-color:${color};color:${color}"><img style="${past?'filter:grayscale(1);opacity:.55':''}" src="${portrait(p)}"><span style="${past?'color:#a39ea8':''}">${esc(p.n)}</span><b>${t?'● ทีม'+esc(t.name):now?'กำลังประมูล':past?'ผ่านแล้ว':'ยังไม่มา'}</b></div>`}).join('')||'<small>กด ☆ ที่การ์ดเพื่อเพิ่มรายชื่อ</small>'
+}
+function refreshAuction(){let l=G.live;if(!l||!$('livePrice'))return;$('livePrice').textContent=cash(l.price)+' G';$('livePrice').style.color=l.leader<0?'#efd092':COLORS[G.teams[l.leader].colorIndex??l.leader];if($('limit7')){let left=G.teams[0].money-l.draft;$('limit7').textContent=l.passed[0]?'ถอนตัวแล้ว':l.leader===0?'คุณกำลังนำ • หากชนะจะเหลือ '+cash(G.teams[0].money-l.price)+' G':left<0?'งบไม่พอ': 'หากชนะจะเหลือ '+cash(left)+' G　 ·　 เหลือที่ว่าง '+(4-G.teams[0].members.length)+' คน'}$('liveDraft').style.color=COLORS[G.teams[0].colorIndex??0];$('liveDraft').textContent=cash(l.draft)+' G';$('liveLead').textContent=l.leader<0?'ยังไม่มีข้อเสนอ':G.teams[l.leader].name+' กำลังนำ';clock125(l);$('liveClock').textContent=l.left+' s';if($('overtime43')&&l.extensions)$('overtime43').textContent='⏱ ต่อเวลาครั้งที่ '+l.extensions+' · 4 s';$('liveClock').classList.toggle('urgent47',l.left<=10);$('liveRail').classList.toggle('urgentRail47',l.left<=10);$('liveRail').style.width=Math.min(1,l.left/auctionSeconds29)*100+'%';const statesHTML=G.teams.map((t,i)=>`<span style="color:${l.passed[i]?'#aaa':COLORS[t.colorIndex??i]}">${esc(t.name)} • ${l.leader===i?'👑 นำ':l.passed[i]?'PASS':'กำลังตัดสินใจ'}</span>`).join('');stableHTML('liveStates',statesHTML);stableHTML('liveFeed',history46(l.feed));let locked=l.passed[0]||l.leader===0;for(let id of ['min7','live100','live1000','livePass'])$(id).disabled=locked;$('liveOffer').disabled=locked||l.draft>G.teams[0].money||l.draft<l.price+100;$('liveOffer').textContent=l.leader===0?'👑 คุณกำลังนำ':l.passed[0]?'PASS แล้ว':l.draft>G.teams[0].money?'เงินไม่พอ • กด PASS':'ยืนยันประมูล '+cash(l.draft)+' G'}
+function soldView(){let r=G.lotResult,p=G.pool.find(p=>p.id===r.id);app.innerHTML=`<section class="panel" style="text-align:center"><h1 class="${r.w>=0?'sold47':''}">${r.w>=0?'🔨 SOLD!':'ไม่มีผู้ประมูล'}</h1>${r.w>=0&&p.s?reveal8(p,G.teams[r.w]):'<h2>'+esc(r.name)+'</h2>'}<p>${esc(G.last)}</p><p id="next8">กำลังนับถอยหลัง</p><button class="gold" onclick="nextAuction()">${G.teams[0].members.length===4?'ทีมครบ · ไปต่ออัตโนมัติ':G.teams.filter(t=>t.members.length<4).length<=1?'จัดทีมให้ครบ ›':'คนถัดไป ›'}</button></section>${teambar()}<section class="panel"><h2>LIVE BID HISTORY • รอบนี้</h2>${history46(r.feed)}</section>`}
+function auctionView(){ let p=G.pool[G.index];app.innerHTML=`<h1>LIVE AUCTION • ${G.index+1}/${G.pool.length}</h1><section class="panel auctionDock"><button style="float:right" onclick="showFav8()">★ รายการโปรด</button><div class="row"><h2 id="liveClock"></h2><small id="overtime43" style="color:#ffdf97">บิดใน 3 s สุดท้าย → เริ่มนับใหม่ 4 s</small><span style="color:${COLORS[G.teams[0].colorIndex??0]}">งบของคุณ ${cash(G.teams[0].money)} G</span></div><div class="rail"><i id="liveRail"></i></div><div class="row" id="liveStates"></div><div class="row" style="justify-content:space-between"><div><small>ราคานำสด</small><h1 id="livePrice"></h1><small id="liveLead"></small></div><div><small>ข้อเสนอของคุณ</small><h2 id="liveDraft"></h2></div></div><div class="row"><button id="min7" onclick="minimum8()">ขั้นต่ำ</button><button id="live100" onclick="liveAdd(100)">+100</button><button id="live1000" onclick="liveAdd(1000)">+1,000</button><button id="livePass" onclick="livePass()">PASS</button><button id="liveOffer" type="button" class="gold" onclick="liveOffer()">เสนอราคา</button></div><div id="limit7"></div><small>กดเสนอราคาเพื่อส่งราคาทันที • หักเงินเฉพาะเมื่อชนะล็อต</small></section><div class="auctionLayout"><section>${card(p,G.seen.includes(G.index)).replace(/<img [^>]*>/,'<div style="position:relative">$&<div class="sub125" hidden id="sub125">“'+quote125(p)+'”</div></div>')}<p>เสนอราคาใหม่ได้เมื่อถูกแซง • ผู้ชนะเท่านั้นที่จ่าย</p></section><section class="panel"><h2>● LIVE BID HISTORY</h2><div id="liveFeed" class="history46"></div><details><summary>ประวัติล็อตก่อนหน้า</summary>${(G.bidArchive46||[]).map(r=>`<details><summary>${esc(r.name)} • ${r.w<0?"ไม่มีผู้ซื้อ":esc(G.teams[r.w].name)+" / "+cash(r.price)+" G"}</summary>${history46(r.feed)}</details>`).join("")}</details><small>${esc(G.last||'')}</small></section></div><h2>👥 สรุปทีมเมเทอร์</h2>${teambar()}`}
+ if(mode==='favorites')return favList8()
+ if(s.k==='scout')audition45()
+ else if(s.k==='fill'||s.k==='confirm')fillView50()
+ else if(s.k==='sold')soldView()
+ else {
+  offer128=Math.max(offer128,s.price+100)
+  G.live={left:Math.max(0,Math.ceil((s.end-now())/1000)),price:s.price,draft:offer128,leader:local(s.leader),passed:ix.map(i=>s.p[i].done),feed:feed(s.feed),extensions:s.extensions}
+  if(mode==='update'){refreshAuction();return}
+  auctionView()
+ }
+ return app.innerHTML.replaceAll('BLIND AUDITION','STAR DISCOVERY').replaceAll('LIVE AUCTION','LIVE STAR AUCTION').replaceAll('เมเทอร์','Director').replaceAll('นำเสนอ','สมาธิ').replaceAll('อีก 8 คน','อีก 10 คน').replace(/onclick="(\w+)\(([^"]*)\)"/g,(_,fn,arg)=>'data-action="'+fn+'" data-arg="'+arg+'"')
+}
+function recruitDraw(s){
+ const box=$('task129')
+ box.innerHTML=recruit128(s)
+ box.onclick=e=>{
+  const b=e.target.closest('[data-action]');if(!b||b.disabled||state.i!==s.i)return
+  const a=b.dataset.action,v=Number(b.dataset.arg)
+  if(a==='audPage45'){soundSafe(cue45,'page');page128=v;view128='';recruitRefresh(state);scrollTo(0,0)}
+  else if(a==='scout'){soundSafe(cue45,'scout');command128('scout',state.deck[v])}
+  else if(a==='toggleFav46')command128('fav',v)
+  else if(a==='showFav8'){
+   const d=$('fav8');d.innerHTML='<div class="row"><h2>★ รายการโปรด</h2><button>ปิด</button></div><div>'+recruit128(state,'favorites')+'</div>';d.querySelector('button').onclick=()=>d.close();d.showModal()
+  }else if(a==='minimum8'||a==='liveAdd'){
+   offer128=a==='minimum8'?state.price+100:Math.min(state.p[state.me].cash,offer128+v)
+   recruit128(state,'update')
+  }else if(a==='livePass')command128('pass')
+  else if(a==='liveOffer')command128('bid',offer128)
+  else if(a==='pickMember'){
+   const d=$('fillDialog50');d.innerHTML=image(v)+'<h2>ยืนยันรับ '+esc(names[v])+' เข้าค่าย?</h2><p>ไม่เสียเงินเพิ่ม</p><button>ยกเลิก</button><button class="gold">ยืนยันเข้าค่าย</button>'
+   d.querySelector('img').style.width='150px';const buttons=d.querySelectorAll('button');buttons[0].onclick=()=>d.close();buttons[1].onclick=()=>{d.close();command128('pick',v)};d.showModal()
+  }else if(['setStage','nextAuction','finishFill'].includes(a))command128('ready')
+ }
+}
+function recruitRefresh(s){
+ const p=s.p[s.me],key=JSON.stringify([page128,p.seen,p.fav])
+ if(view128!==key){view128=key;recruitDraw(s);liveKey128=''}
+ if(s.k==='auction'){
+  const key2=[s.feed.length,s.price,p.fav.join(',')].join(':')
+  if(liveKey128!==key2){liveKey128=key2;recruit128(s,'update');if(s.feed.length)soundSafe(cue45,s.feed[0].amount==null?'pass':'bid')}
+ }else if(s.k!=='fill'){
+  const n=s.p.filter(x=>x.done&&!x.bot).length
+  notice((p.done?'✓ รอผู้เล่นอื่น · ':'')+'พร้อม '+n+'/'+s.p.filter(x=>!x.bot).length)
+  for(const b of $('task129').querySelectorAll('[data-action]'))if(['scout','setStage','nextAuction','finishFill'].includes(b.dataset.action)&&p.done)disable(b,true)
+ }
+}
+
 function task(){
  let s=state,{k,m,j}=s,p=s.p[s.me]
  const card=(i,sub='')=>image(i)+names[i]+'<small>'+sub+'</small>'
@@ -277,6 +374,17 @@ function task(){
 }
 function draw(){
  let s=state
+ if(s.i < -1){
+  app.classList.add('recruiting128')
+  for(const id of ['fav8','fillDialog50'])if($(id)?.open)$(id).close()
+  view128='';liveKey128='';offer128=100;lastSecond128=-1
+  soundSafe(music7,s.k==='scout'?'audition':'auction')
+  if(s.k==='sold')soundSafe(cue45,s.leader<0?'unsold':'sold')
+  app.innerHTML=connHtml+'<div id="notice129" role="status"></div><div id="clock129" '+(s.k==='auction'?'hidden':'')+'></div><div id="task129" class="native128"></div>'
+  footer();scrollTo(0,0);return
+ }
+ if($('fav8')?.open)$('fav8').close()
+ app.classList.remove('recruiting128')
  signature=''
  soundSafe(music7,s.m===8?'last8':s.m===7?'orchestra114':s.k==='result'?'reveal':s.m?'catwalk':'setup')
  if(s.k==='intro'||s.k==='result'||s.k==='winner')soundSafe(cue45,'open')
@@ -294,6 +402,7 @@ function draw(){
 function put(id,text){let a=$(id);if(a&&a.textContent!==text)a.textContent=text}
 function refresh(){
  const s=state,p=s.p[s.me]
+ if(s.i < -1)return recruitRefresh(s)
  if(s.k==='lobby'){teams();disable($('start129'),s.p.length<2||pending.some(q=>q.op==='start')||retryPacket?.op==='start')}
  s.p.forEach((x,i)=>put('line129'+i,s.k==='lobby'?(i?'พร้อม':'เจ้าของห้อง'):s.k==='auction'?x.stars.length+'/4 · '+x.cash+' G':(names[x.star]||'')+(x.done?' ✓':'')))
  if(s.k==='auction'){
@@ -321,6 +430,16 @@ function refresh(){
 }
 function animate(){
  requestAnimationFrame(animate)
+ if(state?.i < -1){
+  const left=Math.max(0,Math.ceil((state.end-now())/1000))
+  if(lastSecond128!==left){
+   lastSecond128=left
+   put('clock129',left+' s')
+   if(state.k==='auction'&&$('liveClock')){recruit128(state,'update');if(left>0&&left<=10)soundSafe(note45,480,.06)}
+   if(state.k==='sold')put('next8','ไปต่ออัตโนมัติใน '+left+' s')
+  }
+  return
+ }
  if(!state||!state.end||!$('rail129')||rendered!==state.code+':'+state.i)return
  let s=state,p=s.p[s.me],t=age(),left=Math.max(0,s.end-now()),hidden=['pose','gravity'].includes(s.k)
  $('rail129').style.transform='scaleX('+(hidden?1:Math.min(1,left/(s.end-s.start)))+')'
@@ -349,7 +468,7 @@ function animate(){
  }
 }
 window.addEventListener('keydown',e=>{
- if(!state||e.repeat||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return
+ if(!state||state.i < -1||e.repeat||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return
  const ix=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key)
  if(state.pattern?.length&&ix>=0){e.preventDefault();if(age()>=state.mask)play(ix)}
  else if(e.target.tagName!=='BUTTON'&&e.code==='Space'&&(state.wave||['pose','gravity','dance','flash','duel'].includes(state.k))){e.preventDefault();play(0)}

@@ -85,3 +85,13 @@ body.league{background:radial-gradient(ellipse at 50% 0,#392345,transparent 68%)
 .league .ring129 button.lit129:disabled{opacity:1}
 .league .ring129 button{min-height:0;min-width:0}
 @media(max-width:380px){.league .ring129{width:min(100%,43svh,330px)}.league .chip129{padding:4px}.league .chip129 b{font-size:11px}}
+.league #app.recruiting128{width:min(100%,1160px);box-sizing:border-box}
+.league .native128{text-align:left}
+.league .native128 .audGrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.league .native128 .audCard,.league .native128 .teamFrame,.league .native128 .auctionLayout>*{min-width:0;overflow-wrap:anywhere}
+.league .native128 .audCard button{margin:3px 0;max-width:100%}
+.league .native128 .auctionDock{z-index:5}
+.league .native128 #liveClock,.league .native128 #livePrice{font-variant-numeric:tabular-nums}
+.league .native128 #liveRail{transition:width .2s linear}
+@media(max-width:900px){.league .native128 .audGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:620px){.league .native128 .audGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.league .native128 .auctionDock{position:relative;top:auto}.league .native128 .auctionDock .row{display:flex;flex-wrap:wrap;gap:4px}.league .native128 #liveOffer{width:100%}.league .native128 .auctionLayout{grid-template-columns:minmax(0,1fr)}}
