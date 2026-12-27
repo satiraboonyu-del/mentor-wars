@@ -572,12 +572,16 @@ button,[role=button]{touch-action:manipulation}
 }
 </style>'''
 
-@functools.lru_cache(maxsize=1)
-def full129():
+@functools.lru_cache(maxsize=2)
+def full129(developer=False):
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
     button='<button class="online129" onclick="location.assign(\'/v2?online=1\')">✦ Multiplayer · Mission 1–8</button>'
-    doc=doc.replace('V128 TEST MODE','V2.9 • MULTIPLAYER').replace(trial,button+trial,1)
+    doc=doc.replace('V128 TEST MODE','V3.0 • MULTIPLAYER').replace(trial,button,1)
+    doc=doc.replace('<button onclick="openDev()" style="border-color:#e9bc70">ทดลองแต่ละด่าน</button>', '')
+    start=doc.index('function opening7(){')
+    end=doc.index('</section>`}',start)+len('</section>')
+    doc=doc[:end]+'<footer style="text-align:center;padding:16px 0 max(24px,env(safe-area-inset-bottom))"><button style="font-size:13px;color:#c0b8ce;background:transparent;border:0" onclick="location.assign(&quot;/v2?developer=1&quot;)">ผู้พัฒนา</button></footer>'+doc[end:]
     doc=doc.replace('return {academy,start,stop,hit,poster:', 'return {pic,academy,start,stop,hit,poster:').replace('fire,tap,judges,preview,guide}', 'fire,tap,judges,preview,guide,art,prop,runway116,art8}')
     doc=doc.replace('avatars20();if(G.stage', 'avatars20();if(new URLSearchParams(location.search).has("online")){}else if(G.stage')
     doc=doc.replace("const KEY='mw-trial67'", "const KEY=new URLSearchParams(location.search).has('trial128')?'sd128-preview':'mw-trial67'")
@@ -585,7 +589,10 @@ def full129():
     doc=doc.replace("if(new URLSearchParams(location.search).has(\"online\")){}", "if(new URLSearchParams(location.search).has(\"online\")||new URLSearchParams(location.search).has(\"trial128\")){}")
     from sync128 import wire
     doc=wire(doc)
-    script=(ROOT/'bridge.js').read_text()+'\n'+(ROOT/'native.js').read_text()+'\n'+(ROOT/'league.js').read_text()
+    doc=doc.replace("new URLSearchParams(location.search).has('trial128')?", "['trial128','developer'].some(k=>new URLSearchParams(location.search).has(k))?")
+    if not developer:
+        doc=doc[:doc.index('function openDev(){')]+'function openDev(){location.assign("/v2?developer=1")}\n'+doc[doc.index('function photoLab12(id)'):]
+    script='window.developer30='+str(developer).lower()+';\n'+(ROOT/'bridge.js').read_text()+'\n'+(ROOT/'native.js').read_text()+'\n'+(ROOT/'league.js').read_text()
     doc=doc.replace('<header>',MOBILE129+'<style>'+(ROOT/'league.css').read_text()+'</style><header>',1)
     return gzip.compress(doc.replace('</script></html>','</script><script>'+script+'</script></html>').encode(),2)
 
@@ -593,7 +600,7 @@ def full129():
 def entry129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    rooms='''<button class="online129" onclick="location.assign('/v2?online=1')">V2.9 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
+    rooms='''<button class="online129" onclick="location.assign('/v2?online=1')">V3.0 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
     return gzip.compress(doc.replace(trial,rooms+trial,1).replace('<header>',MOBILE129+'<header>',1).encode(),2)
 
 @functools.lru_cache(maxsize=1)
@@ -906,17 +913,20 @@ import gate29
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def reply(self,code,obj):
-        d=json.dumps(obj,ensure_ascii=False).encode();self.send_response(code);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
+        d=json.dumps(obj,ensure_ascii=False).encode();self.send_response(code);gate29.allow_photos(self,obj);self.send_header('Content-Type','application/json; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
     def api(self,method,body=None):
         try:self.reply(200,dispatch(self.path,method,body,self.headers.get('Authorization','').removeprefix('Bearer ')))
         except (ValueError,KeyError,TypeError,IndexError) as e:self.reply(400,{'error':str(e) or 'คำสั่งไม่ถูกต้อง'})
     def do_GET(self):
         u=urlparse(self.path)
-        if not gate29.valid(self):return gate29.gate(self,u.path)
+        query=parse_qs(u.query,keep_blank_values=True)
+        testing='trial128' in query or 'developer' in query
+        developer=gate29.valid(self)
+        if testing and not developer:return gate29.gate(self,u.path)
         if u.path.startswith('/portrait/'):return gate29.photo(self,u.path,DB_PATH)
         if u.path=='/':self.send_response(302);self.send_header('Location','/v2');self.end_headers();return
         if u.path in ('/v2','/v2/','/v129','/v129/','/v128','/v128/','/rooms','/rooms/'):
-            d=full129() if u.path.startswith(('/v129','/v2')) else rooms129() if u.path.startswith('/rooms') else entry129()
+            d=rooms129() if u.path.startswith('/rooms') else full129(developer)
             self.send_response(200)
             self.send_header('Content-Type','text/html; charset=utf-8')
             self.send_header('Content-Encoding','gzip')
@@ -933,12 +943,13 @@ class Handler(BaseHTTPRequestHandler):
         if u.path not in files:self.send_error(404);return
         p=ROOT/files[u.path];d=live_index().encode('utf-8') if p.name=='index.html' else p.read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8' if p.suffix=='.html' else 'text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
     def do_POST(self):
-        if self.path=="/unlock" or not gate29.valid(self):return gate29.gate(self,self.path)
+        if self.path=="/unlock":return gate29.gate(self,self.path)
         try:
             size=int(self.headers.get('Content-Length',0));require(0<size<(1500000 if self.path=="/api/v129" else 100000));b=json.loads(self.rfile.read(size))
             if self.path=='/api/v129':
                 import league
                 require(isinstance(b,dict))
+                if b.get('op')=='start' and b.get('practice') is True and not gate29.valid(self):return self.reply(403,dict(error='เฉพาะผู้พัฒนา'))
                 self.reply(200,league.dispatch(DB_PATH,b,self.headers.get('Authorization','').removeprefix('Bearer ')))
             else:self.api('POST',b)
         except (BrokenPipeError,ConnectionResetError):pass
