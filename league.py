@@ -255,8 +255,9 @@ def dispatch(path,b,token):
     with lock,closing(sqlite3.connect(str(path),timeout=8)) as db,db:
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129 (code TEXT PRIMARY KEY, state TEXT, updated INTEGER)')
         t=int(time.time()*1000)
-        check(op in ('create','join','start','poll','play','score128','replay','meet','wardrobe'))
+        check(op in ('create','join','start','poll','director','play','score128','replay','meet','wardrobe'))
         db.execute('CREATE TABLE IF NOT EXISTS dynasty129_entry (entry TEXT PRIMARY KEY, op TEXT, code TEXT, token TEXT, created INTEGER)')
+        if op in ('create','join','director','start'):db.execute('BEGIN IMMEDIATE')
         entry=b.get('entry','')
         check(not entry or isinstance(entry,str) and re.fullmatch(r'[A-Za-z0-9_-]{24,100}',entry),'รหัสคำขอไม่ถูกต้อง')
         cached=db.execute('SELECT op,code,token FROM dynasty129_entry WHERE entry=?',(entry,)).fetchone() if entry and op in ('create','join') else None
@@ -270,19 +271,33 @@ def dispatch(path,b,token):
 
             code=secrets.token_hex(3).upper()
             while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(code,)).fetchone():code=secrets.token_hex(3).upper()
-            s=dict(classGate128=True,live128=b.get('live128') is True,useNative=b.get("useNative") is True,code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
+            s=dict(roomFirst=b.get("roomFirst") is True,classGate128=True,live128=b.get('live128') is True,useNative=b.get("useNative") is True,code=code,p=[],i=-1,k='lobby',m=0,end=0,start=0,deck=random.sample(range(20),12),traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
         else:
             row=db.execute('SELECT state FROM dynasty129 WHERE code=?',(code,)).fetchone()
             check(row,'ไม่พบห้อง');s=json.loads(row[0])
         if op in ('join','create') and not cached:
             check(s['i']==-1 and len(s['p'])<3,'ห้องเต็มหรือเริ่มเกมแล้ว')
-            name=str(b.get('name','')).strip()[:22]
-            check(name and all(p['name']!=name for p in s['p']),'กรุณาใช้ชื่อที่ไม่ซ้ำ')
-            new=player(name,int(b.get('avatar',0))%8);new['profile']=skills(b.get('profile'));s['p'].append(new);token=new['key']
+            if s.get('roomFirst'):
+                check(b.get('roomFirst') is True,'โปรดรีเฟรชเพื่อเข้าห้อง V2.2')
+                new=player('ผู้เล่น '+str(len(s['p'])+1),None)
+            else:
+                name=str(b.get('name','')).strip()[:22]
+                check(name and all(p['name']!=name for p in s['p']),'กรุณาใช้ชื่อที่ไม่ซ้ำ')
+                new=player(name,int(b.get('avatar',0))%8);new['profile']=skills(b.get('profile'))
+            s['p'].append(new);token=new['key']
             if entry:db.execute('INSERT INTO dynasty129_entry VALUES (?,?,?,?,?)',(entry,op,code,token,t))
         me=next((i for i,p in enumerate(s['p']) if p['key']==token),-1)
         check(me>=0,'กรุณาเข้าห้องใหม่')
         p=s['p'][me]
+        if op=='director':
+            check(s.get('roomFirst') and s['k']=='lobby','ห้องนี้เริ่มแล้ว')
+            avatar=b.get('avatar')
+            name=str(b.get('name','')).strip()[:22]
+            check(type(avatar)==int and 0<=avatar<8)
+            check(p['avatar'] in (None,avatar),'ยืนยัน Director ไปแล้ว')
+            check(all(x is p or x['avatar']!=avatar for x in s['p']),'มีคนเลือก Director นี้แล้ว กรุณาเลือกใหม่')
+            check(name and name!='AI • Nova' and all(x is p or x['name']!=name for x in s['p']),'กรุณาใช้ชื่อที่ไม่ซ้ำ')
+            if p['avatar'] is None:p.update(name=name,avatar=avatar,profile=skills(b.get('profile')))
         if op=='wardrobe':
             from sync128 import wardrobe
             return wardrobe(db,s,me,b,t)
@@ -325,7 +340,9 @@ def dispatch(path,b,token):
         error=''
         if op=='start' and s['i']==-1:
             check(me==0 and len(s['p'])>=2,'รอผู้เล่นอย่างน้อย 2 คน')
-            if len(s['p'])==2:s['p'].append(dict(player('AI • Nova',7),bot=True))
+            used={x['avatar'] for x in s['p']}
+            if s.get('roomFirst'):check(None not in used and len(used)==len(s['p']),'รอทุกคนยืนยัน Director')
+            if len(s['p'])==2:s['p'].append(dict(player('AI • Nova',next(i for i in reversed(range(8)) if i not in used)),bot=True))
             if s.pop('replayLobby',False):
                 if s.get('live128'):s.update(k='native128',i=10000,end=0,start=t,m=1)
                 else:
