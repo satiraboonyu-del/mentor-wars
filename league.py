@@ -408,5 +408,8 @@ def dispatch(path,b,token):
         if s['k'] in bars:out['wave']=wave(s,p)
         if s['k'] in ('cue','interview') and t-s['start']>=s['mask']:out['pattern']=[-1]*len(s['pattern'])
         if s['k']=='result' and s['m']==8 or s['k']=='end':out['totals']=[total(x) for x in s['p']]
-        if code=="E7DC05" and op=="poll":out["restartFilm24"]=restart_film24(db,s)
+        if op=="poll" and s.get('live128') and s['k']=='native128':
+            from sync128 import after_five
+            out['roster25']=after_five(db,s)
+            if code=="E7DC05" and not out['roster25']:out["restartFilm24"]=restart_film24(db,s)
         return out

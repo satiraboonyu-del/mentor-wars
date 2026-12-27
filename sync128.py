@@ -1,25 +1,50 @@
 """Per-room rendezvous. Repeated submissions return the initial accepted move."""
 import json,re,math
+def after_five(db,s):
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stage128'").fetchone():return
+    for prefix in (['film24:', ''] if s['code']=='E7DC05' else ['']):
+        rows=db.execute('SELECT phase,move FROM stage128 WHERE room=? AND phase IN (?,?)',(s['code'],prefix+'academy5',prefix+'bcut'))
+        roster,cut={},set()
+        for key,move in rows:
+            obj=json.loads(move)
+            if key.endswith('academy5'):roster.update(obj)
+            else:
+                for x in obj.values():
+                    if isinstance(x,list):cut.update(x)
+        if cut and len(roster)==len(s['p']):
+            return {i:[p['id'] for p in roster[str(i)] if p['id'] not in cut] for i in range(len(s['p']))}
+
 def meet(db,s,seat,b,t):
     key=b.get('phase','')
     if not isinstance(key,str) or not s.get('live128') or s['k']!='native128' or not re.fullmatch(r'[a-z]{1,15}[0-9]{0,5}',key):
         raise ValueError('ช่วงเกมไม่ถูกต้อง')
     data=b.get('move')
+    active=list(range(len(s['p'])))
+    late=b.get('late25') is True
+    if late:
+        if not re.fullmatch(r'(restartheart|coaching6|academy6|cast|hearttake|heart|finalist|boost|coach|readylook|order|stride|pose|introfinal|show)[0-9]*',key):raise ValueError('invalid phase')
+        roster=after_five(db,s)
+        if roster:active=[i for i,ids in roster.items() if ids]
+    humans=[i for i in active if not s['p'][i].get('bot')]
+    if not humans:raise ValueError('ไม่มีผู้เล่นในรอบนี้')
+    leader=humans[0]
     def safe(x,d=0):
         if d>10:return False
         if isinstance(x,list):return len(x)<=150 and all(safe(v,d+1) for v in x)
         if isinstance(x,dict):return len(x)<=40 and all(re.fullmatch('[a-zA-Z0-9_]{1,30}',k) and k not in ('__proto__','prototype','constructor') and safe(v,d+1) for k,v in x.items())
         if isinstance(x,str):return len(x)<=180 and not any(c in x for c in '<>&"\x27\\')
         return x is None or isinstance(x,(float,int)) and math.isfinite(x) and abs(x)<1e12
-    if not isinstance(data,dict) or not set(data)<=({str(seat)}|{str(i) for i,p in enumerate(s['p']) if seat==0 and p.get('bot')}) or not safe(data):raise ValueError('ข้อมูลไม่ถูกต้อง')
+    if not isinstance(data,dict) or not set(data)<=({str(seat)}|{str(i) for i,p in enumerate(s['p']) if seat==leader and p.get('bot')}) or not safe(data):raise ValueError('ข้อมูลไม่ถูกต้อง')
     db.execute('CREATE TABLE IF NOT EXISTS stage128(room TEXT,phase TEXT,seat INTEGER,move TEXT,at INTEGER,PRIMARY KEY(room,phase,seat))')
-    if s['code']=='E7DC05' and b.get('filmReset24') is True:key='film24:'+key
+    if late and s['code']=='E7DC05':key='late25:'+key
+    elif s['code']=='E7DC05' and b.get('filmReset24') is True:key='film24:'+key
     k=(s['code'],key)
-    db.execute('INSERT OR IGNORE INTO stage128 VALUES(?,?,?,?,?)',(*k,seat,json.dumps(data,ensure_ascii=False),t))
+    if seat in humans:db.execute('INSERT OR IGNORE INTO stage128 VALUES(?,?,?,?,?)',(*k,seat,json.dumps(data,ensure_ascii=False),t))
     rows=db.execute('SELECT seat,move,at FROM stage128 WHERE room=? AND phase=? ORDER BY at,seat',k).fetchall()
-    n=sum(not x.get('bot') for x in s['p'])
+    rows=[row for row in rows if row[0] in humans]
+    n=len(humans)
     ready=len(rows)==n
-    return dict(arrived=[r[0] for r in rows],count=n,now=t,release=rows[-1][2]+900,values={i:json.loads(v) for i,v,_ in rows} if ready else None)
+    return dict(arrived=[r[0] for r in rows],count=n,now=t,release=(rows[-1][2] if rows else t)+900,values={i:json.loads(v) for i,v,_ in rows} if ready else None)
 
 def wire(doc):
     # Fail at build/test time if a V128 hook moves.
@@ -142,9 +167,9 @@ function active123(x,t)""")
      const ms=q.now-q.opens
      active=ms>=0
      if(pick&&q.gear[pick.model]===pick.item)note45(520+pick.item*90)
-     g.splice(0,g.length,...q.gear);refresh()
+     g.splice(0,g.length,...q.gear.slice(0,stars.length));refresh()
      live('call114',ms<0?'เตรียมตัว · '+Math.ceil(-ms/1000):'เลือก'+(r?'รองเท้า':'ชุด')+' · '+Math.max(0,Math.ceil(15-ms/1000))+' วิ')
-     if(!g.includes(null)){done=true;s.lastRound=r;save();live('call114','ครบทั้ง 4 คน');delay(()=>go('recap'),1300);return}
+     if(!g.includes(null)){done=true;s.lastRound=r;save();live('call114','เลือกครบทุกคนแล้ว');delay(()=>go('recap'),1300);return}
     }catch(err){if(run===epoch)live('call114','กำลังเชื่อมต่อใหม่');if(!pending)pending=pick}
     finally{sending=false}
     if(run===epoch&&!done)delay(pollGear,pending?100:400)
@@ -155,7 +180,7 @@ function active123(x,t)""")
     patch("if(auto)s.order=shuffle8(ids);go('standby')","if(auto)s.order=shuffle8(ids);if(window.sdRoom)return sdRoom.pick('order',i,s.order,x=>{s.order=x;go('standby')});go('standby')")
     after("s.results[j]={walk,pose,delta,ms:Math.round(ms),points:walk+pose}",""";if(window.sdRoom)return sdRoom.pick('pose'+j,owner(j),s.results[j],x=>{s.results[j]=x;go('finish')})""")
     # Mission 8
-    patch("s.phase='m8';run8()", """s.phase='m8';if(window.sdRoom)return sdRoom.pick('introfinal',sdRoom.local(0),[s.last8.judge,Math.random()<.5],v=>{s.last8.judge=v[0];s.last8.flip122=v[1];run8()});run8()""")
+    patch("s.phase='m8';run8()", """s.phase='m8';if(window.sdRoom)return sdRoom.pick('introfinal',sdRoom.leader25(),[s.last8.judge,Math.random()<.5],v=>{s.last8.judge=v[0];s.last8.flip122=v[1];run8()});run8()""")
     patch("else f.gains[j][code?0:2]+=livePlayer?points:rnd(5,10)","""else f.gains[j][code?0:2]+=livePlayer?points:rnd(5,10)
   if(window.sdRoom)return sdRoom.group('show'+f.i,teams.map(()=>f.gains),xs=>{
    for(const x of f.order)f.gains[x]=xs[owner(x)][x];next()
@@ -171,7 +196,7 @@ function active123(x,t)""")
  if(window.sdRoom&&!shared)return sdRoom.pick('bmessage',a.winner,v,x=>message(x,true))""")
     patch("function home8(){", """function home8(){if(window.sdRoom){location.assign('/v2');return}""")
     patch('function go(phase){reset();savePhase(phase);view()}',"""function go(phase){
- if(window.sdRoom&&phase==='dressIntro')return sdRoom.pick('readylook',0,true,()=>{reset();savePhase(phase);view()})
+ if(window.sdRoom&&phase==='dressIntro')return sdRoom.pick('readylook',sdRoom.leader25(),true,()=>{reset();savePhase(phase);view()})
  reset();savePhase(phase);view()}""")
     patch('let mid=(t.width/2+4)+Math.random()*(92-t.width)',"""let mid=(t.width/2+4)+(window.sdRoom?sdRoom.random('mid'+j+'-'+n):Math.random())*(92-t.width)""")
     patch("function resolve(ms){\n   if(!press)return", """function resolve(ms,shared=false){
@@ -187,6 +212,67 @@ function active123(x,t)""")
     patch("function openDev(){","function openDev(){if(window.sdRoom){alert('เปิดหน้าทดลองแยกจากห้องออนไลน์ที่หน้าหลัก');return}")
     expr='new TextDecoder().decode(Uint8Array.from(atob(campaignNo54()===2?runway64:campaign64),c=>c.charCodeAt(0)))'
     patch('frame.srcdoc='+expr,'const page23='+expr+';frame.srcdoc=campaignNo54()===1&&window.sdRoom?.photoDoc?sdRoom.photoDoc(page23):page23')
+    # V2.5: keep four props available even on the three-person runway.
+    patch("page('REHEARSAL',20,", "page('REHEARSAL',60,")
+    patch("page('ซ้อมจบ',12,", "page('ซ้อมจบ',30,")
+    patch("function select(){\n practice=false\n if(r>=3)return studio()", """function select(shared=false){
+ practice=false
+ if(r>=3)return studio()
+ if(window.sdRoom&&shared!==true)return sdRoom.group('hearttake'+r,[true,true,true],()=>select(true))""")
+    patch('if(finals.length<4)', 'if(finals.length<(order.length===2?3:4))')
+    patch("cut('FINAL FOUR',still(3,0)", "cut(order.length===2?'FINAL THREE':'FINAL FOUR',still(3,0)")
+    patch("ในรอบ 4 คนสุดท้าย","ในรอบรองชนะเลิศ")
+    patch("cut('FAREWELL','<div class=\"blackRoom54 farewellRoom67", "if(!out.length)return summary(true);cut('FAREWELL','<div class=\"blackRoom54 farewellRoom67")
+    patch("page('FINAL FOUR',first?6:0", "page(finals.length===3?'FINAL THREE':'FINAL FOUR',first?6:0")
+    patch('4 ดาวรุ่งสู่รอบชิง', "'+finals.length+' ดาวรุ่งสู่รอบรองชนะเลิศ")
+    patch("people.length?'FINAL FOUR'", "people.length?(finals.length===3?'FINAL THREE':'FINAL FOUR')")
+    patch("บันทึก Final 4","บันทึกรายชื่อผู้ผ่านเข้ารอบ")
+    patch("const ids=[0,1,2,3],items=[","const props25=[0,1,2,3],ids=props25.slice(),items=[")
+    after("function init(){\n  const js=judges()", "\n  ids.splice(0,ids.length,...G.finalists66.map((_,i)=>i))")
+    patch('G.finalists66.length!==4','![3,4].includes(G.finalists66.length)')
+    patch('stars?.length!==4','![3,4].includes(stars?.length)')
+    after('reset();s=G.semi7;stars=G.finalists66;teams=G.teams', '\n  ids.splice(0,ids.length,...(stars||[]).map((_,i)=>i))')
+    patch("<h1>คลาสพิเศษ Final 4","<h1>คลาสพิเศษ Final '+ids.length+'")
+    patch("""  }else{
+   const [w,a,b,l]=rank()
+   cuts=[""", """   if(ids.length===3){
+    cuts.splice(1,0,[1,'เรน　/　HOST','หลังจบ Mission 5 มีหนึ่งค่ายที่ไม่มีดาวรุ่งเหลือ คืนนี้จึงไม่มีใครตกรอบครับ ทั้งสามคนจะเดินเพื่อเก็บคะแนนและจัดคิวรอบชิง','',8])
+    const group=cuts.find(x=>x[1].includes('FINAL FOUR'))
+    group[1]='DIRECTORS　／　FINAL THREE';group[2]='สามดาวรุ่ง สองค่าย บนเวทีเดียวกัน'
+   }
+  }else{
+   const [w,a,b,l]=rank()
+   cuts=ids.length===3?[
+    [4,'THE JURY','ผลการเดินแบบมาแล้วครับ ผู้ชนะภารกิจนี้คือ…',jury(true),5],
+    [5,'MISSION CHAMPION',person(w)+'　·　'+s.results[w].points+' คะแนน','<div class="solo113">'+star(w)+'</div>',6,'win'],
+    [2,'เรน','ทั้งสามคนผ่านเข้ารอบครับ '+person(b)+' จะเริ่มก่อน ตามด้วย '+person(a)+' และ '+person(w)+' ค่ายที่มีสองคนจะเล่นแยกตามคิวของแต่ละคนครับ','',8],
+    [8,'STAR DYNASTY','THE GRAND FINALE','',5,'cheer']
+   ]:[""")
+    patch('ลองเดินและโพส · 90 วินาที','ลองเดินและโพส · 120 วินาที')
+    patch('s.practiceEnd=Date.now()+90000','s.practiceEnd=Date.now()+120000')
+    patch('id="left114">90 s','id="left114">120 s')
+    patch('free=()=>ids.filter(k','free=()=>props25.filter(k')
+    patch('const cards=ids.map(k','const cards=props25.map(k')
+    patch('for(const k of ids){','for(const k of props25){')
+    patch("คนที่ 4 ได้ชิ้นสุดท้าย","'+(ids.length===3?'เลือกคนละชิ้น':'คนที่ 4 ได้ชิ้นสุดท้าย')+'")
+    patch("person(3)+' รับชิ้นสุดท้าย · '","(ids.length===3?'':person(3)+' รับชิ้นสุดท้าย · ')")
+    patch("g[3]=free()[0];done=true","if(ids.length===4)g[3]=free()[0];done=true")
+    patch("live('call114','ครบทั้ง 4 คน')","live('call114','เลือกครบทุกคนแล้ว')")
+    patch('s.order.length!==4','s.order.length!==ids.length')
+    patch("s.turn<4","s.turn<ids.length")
+    patch("(s.turn+1)+' / 04'","(s.turn+1)+' / 0'+ids.length")
+    patch('s.out=stars[l].id','s.out=stars[l]?.id??null')
+    patch("+'<h3>อำลาเวที</h3>'+standing115(l,3)", "+(l==null?'<p>ผ่านเข้ารอบทั้งสามคน</p>':'<h3>อำลาเวที</h3>'+standing115(l,3))")
+    patch("out(7,stars[rank()[3]].n)", "if(ids.length===4)out(7,stars[rank()[3]].n)")
+    patch("for(let i=0;i<10;i++)seq.push({type:'ring',i,music:'throne'})","for(const j of (ids.length===3?order:[null]))for(let i=0;i<10;i++)seq.push({type:'ring',i,j,music:'throne'})")
+    patch("ring?'แตะ ⭐ ในวงของคุณพร้อมกัน · 10 ข้อ'", "ring?(j==null?'แตะ ⭐ ในวงของคุณพร้อมกัน · 10 ข้อ':person(j)+' · '+name(owner(j))+' · แตะ ⭐ 10 ข้อ')")
+    patch("mine=ring?f.order.filter(manual)", "mine=ring?(j==null?f.order:[j]).filter(manual)")
+    patch("mine.length?mine:[f.order[0]]","mine.length?mine:[j??f.order[0]]")
+    patch("if(ring)for(const x of f.order)f.gains","if(ring)for(const x of (j==null?f.order:[j]))f.gains")
+    patch("sec?sec+' s':'FINAL 4'", "sec?sec+' s':'FINAL '+finals.length")
+    patch("||a.rounds.at(-1).findIndex(x=>x.i===i)", "||(window.sdRoom?sdRoom.seat(i)-sdRoom.seat(j):0)||a.rounds.at(-1).findIndex(x=>x.i===i)")
+    patch("ใช้ลำดับเข้า Final 4","ใช้ลำดับเข้ารอบรองชนะเลิศ")
+    patch("if(!team(0).members.length)return select();chosen=", "if(!team(0).members.length)return cut('SPECTATOR',still(3,2)+'<h2>ค่ายของคุณไม่มีดาวรุ่งเหลือ</h2><p>รับชมต่อได้เลย สองค่ายที่เหลือเล่นต่อได้โดยไม่ต้องรอคุณ</p>',select,5);chosen=")
     return doc
 
 def wardrobe(db,s,seat,b,t):
@@ -195,7 +281,7 @@ def wardrobe(db,s,seat,b,t):
     if not (s.get('live128') and s['k']=='native128' and type(r)==int and r in (0,1) and isinstance(owners,list) and len(owners)==3 and all(type(x)==int and x in range(3) for x in owners)):
         raise ValueError('ข้อมูลการเลือกไม่ถูกต้อง')
     db.execute('CREATE TABLE IF NOT EXISTS wardrobe128(room TEXT,collection INTEGER,owners TEXT,gear TEXT,opens INTEGER,PRIMARY KEY(room,collection))')
-    key=(s['code'],r)
+    key=(s['code']+(':late25' if s['code']=='E7DC05' and b.get('late25') is True else ''),r)
     db.execute('INSERT OR IGNORE INTO wardrobe128 VALUES(?,?,?,?,?)',(*key,json.dumps(owners),'[null,null,null,null]',t+3000))
     who,old,start=db.execute('SELECT owners,gear,opens FROM wardrobe128 WHERE room=? AND collection=?',key).fetchone()
     owners=json.loads(who)

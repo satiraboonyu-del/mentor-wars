@@ -1,6 +1,9 @@
 // Local team 0 is always the current Director. The wire always uses room seats.
 function connect128(room,token,order,bar){
- const seat=i=>order[i],local=i=>order.indexOf(i),source=i=>room.p[seat(i)].bot?0:seat(i)
+ const seat=i=>order[i],local=i=>order.indexOf(i),late=()=>G.campaignNo54>=6
+ const eligible=i=>!late()||(room.roster25?room.roster25[i].length>0:G.teams[local(i)].members.length>0)
+ const leader=()=>room.p.findIndex((p,i)=>!p.bot&&eligible(i))
+ const source=i=>room.p[seat(i)].bot?leader():seat(i)
  const busy=new Set(),wait=document.createElement('dialog')
  document.body.append(wait)
  wait.oncancel=e=>e.preventDefault()
@@ -9,7 +12,7 @@ function connect128(room,token,order,bar){
  const post=async body=>{
   const ctl=new AbortController(),id=setTimeout(()=>ctl.abort(),8500)
   try{
-   const r=await fetch('/api/v129',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({...body,code:room.code}),signal:ctl.signal})
+   const r=await fetch('/api/v129',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({...body,code:room.code,late25:late()}),signal:ctl.signal})
    const q=await r.json();if(!r.ok)throw Error(q.error||'network');return q
   }finally{clearTimeout(id)}
  }
@@ -45,14 +48,14 @@ function connect128(room,token,order,bar){
     q=await post({op:'meet',phase,move,filmReset24:!!G.filmReset24})
     latency=(performance.now()-sent)/2
     if(q.values)break
-    const names=room.p.filter((x,i)=>!x.bot&&!q.arrived.includes(i)).map(x=>x.name)
+    const names=room.p.filter((x,i)=>!x.bot&&eligible(i)&&!q.arrived.includes(i)).map(x=>x.name)
     status(label+' · พร้อม '+q.arrived.length+'/'+q.count+' · รอ '+names.join(' และ ')+' · '+room.code)
    }catch(e){status('กำลังเชื่อมต่อห้อง '+room.code+' ใหม่ · '+e.message);await pause(1400)}
    await pause(550)
   }
   await pause(Math.max(0,q.release-q.now-(phase.startsWith("photo")?latency:0)))
   clearTimeout(later);busy.delete(phase);wait.close()
-  const get=i=>q.values[source(i)][seat(i)]
+  const get=i=>eligible(seat(i))?q.values[source(i)]?.[seat(i)]:[]
   try{done(get,q.values[0],q.arrived.map(local))}
   catch(error){console.error('V128 checkpoint',phase,error);status('เกิดข้อผิดพลาด · '+room.code+' · '+phase);back.hidden=false;wait.showModal()}
  }
@@ -78,7 +81,7 @@ function connect128(room,token,order,bar){
    delete G.pending128;collect54({results});rest13()
   })
  }
- window.sdRoom={classGate:room.classGate128,post,group,pick,seat,local,source,results,bot:i=>!!room.p[seat(i)].bot,random:key=>{let x=31;for(const c of room.code+key)x=Math.imul(x^c.charCodeAt(0),16777619);return ((x^(x>>>16))>>>0)/4294967296},waiting:()=>busy.size>0,
+ window.sdRoom={leader25:()=>local(leader()),classGate:room.classGate128,post,group,pick,seat,local,source,results,bot:i=>!!room.p[seat(i)].bot,random:key=>{let x=31;for(const c of room.code+key)x=Math.imul(x^c.charCodeAt(0),16777619);return ((x^(x>>>16))>>>0)/4294967296},waiting:()=>busy.size>0,
   photoDoc:room.photo23?photoDocument23:null,
   photoSave(s,pending){
    // Reattach the large portraits from the roster on reload.
