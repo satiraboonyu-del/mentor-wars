@@ -273,6 +273,8 @@ function active123(x,t)""")
     patch("||a.rounds.at(-1).findIndex(x=>x.i===i)", "||(window.sdRoom?sdRoom.seat(i)-sdRoom.seat(j):0)||a.rounds.at(-1).findIndex(x=>x.i===i)")
     patch("ใช้ลำดับเข้า Final 4","ใช้ลำดับเข้ารอบรองชนะเลิศ")
     patch("if(!team(0).members.length)return select();chosen=", "if(!team(0).members.length)return cut('SPECTATOR',still(3,2)+'<h2>ค่ายของคุณไม่มีดาวรุ่งเหลือ</h2><p>รับชมต่อได้เลย สองค่ายที่เหลือเล่นต่อได้โดยไม่ต้องรอคุณ</p>',select,5);chosen=")
+    # The single M6 wheel has no M8 multi-player "mine" collection.
+    patch('(mine.length>1?36:39)*Math.sin(i*Math.PI/4)', '39*Math.sin(i*Math.PI/4)')
     return doc
 
 def wardrobe(db,s,seat,b,t):
