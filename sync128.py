@@ -280,11 +280,11 @@ function active123(x,t)""")
  let seed27=window.sdRoom?(sdRoom.random('final27-'+f.i)*4294967296)>>>0:Math.floor(Math.random()*4294967296)
  function random27(){seed27=(Math.imul(seed27,1664525)+1013904223)>>>0;return seed27/4294967296}
  function mix27(list){for(let x=list.length-1;x>0;x--){let y=Math.floor(random27()*(x+1));[list[x],list[y]]=[list[y],list[x]]}return list}
- for(let block=0;block<(h?3:2);block++){
+ for(let block=0;block<2;block++){
   let dirs=mix27([0,1,2,3])
   if(dirs[0]===seq.at(-1)||dirs.every((v,l)=>seq[seq.length-4+l]===v))dirs.push(dirs.shift())
   if(dirs[0]===seq.at(-1))dirs.push(dirs.shift())
-  seq.push(...dirs)
+  seq.push(...dirs.slice(0,h||!block?4:2))
  }
  const half27=i===2?9:7,phase27=random27()*6.28,center27=t=>50+Math.sin(phase27+t/(i===2?850:570))*29
  const blanks27=[3+Math.floor((window.sdRoom?sdRoom.random('blankA27'):f.blankA27??=(Math.random()))*3),9+Math.floor((window.sdRoom?sdRoom.random('blankB27'):f.blankB27??=(Math.random()))*4)]
