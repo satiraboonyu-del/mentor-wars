@@ -15,6 +15,7 @@ for(let phase of ['practice','take']){
  for(let j=0;j<4;j++){
  let job=c.tv.job()
  assert.equal(job.seq.length,4+2*j)
+ assert.equal(job.open-job.at-job.extra*job.seq.length,j===3?4300:3300)
  assert.equal(($('body32').innerHTML.match(/id="arr123[0123]"/g)||[]).length,4)
  assert.equal($('arr1230').disabled,true)
  ms=job.open+50;c.tv.tick()

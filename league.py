@@ -50,7 +50,7 @@ timed=bars|symbols|taps|{'pose','gravity','cue','interview'}
 GRACE=350
 def total(p):
     a=p['scores']
-    return round(sum(a[:7])*0.4/7+(a[7]*.6 if len(a)>7 else 0),3)
+    return round(sum(a[:7])*0.3/7+(a[7]*.7 if len(a)>7 else 0),3)
 def board(s):
     return sorted(range(3),key=lambda i:(-total(s['p'][i]),-s['p'][i]['scores'][-1],-s['p'][i]['scores'][6],i))
 def enter(s,now):

@@ -12,7 +12,7 @@ function connect128(room,token,order,bar){
  const post=async body=>{
   const ctl=new AbortController(),id=setTimeout(()=>ctl.abort(),8500)
   try{
-   const r=await fetch('/api/v129',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({...body,code:room.code,late25:late()}),signal:ctl.signal})
+   const r=await fetch('/api/v129',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({...body,code:room.code,late25:late()||body.phase==='break5'}),signal:ctl.signal})
    const q=await r.json();if(!r.ok)throw Error(q.error||'network');return q
   }finally{clearTimeout(id)}
  }
@@ -36,11 +36,12 @@ function connect128(room,token,order,bar){
  async function join(phase,move,done){
   if(busy.has(phase))return
   busy.add(phase)
-  const label=phase.startsWith('photo')?'📷 Mission 1 · '+(phase.match(/[1-5]$/)?'ภาพ '+phase.slice(-1)+'/5':'เตรียมเริ่ม'):'✦'
+  const quiet=/^(show|stride|pose)/.test(phase)
+  const label=phase.startsWith('break')||phase==='introfinal'?'พักระหว่างภารกิจ · คุณพร้อมแล้ว':quiet?'กำลังรับผลการแข่งขัน':phase.startsWith('photo')?'📷 Mission 1 · '+(phase.match(/[1-5]$/)?'ภาพ '+phase.slice(-1)+'/5':'เตรียมเริ่ม'):'✦'
   status(label+' · กำลังซิงก์ทุกค่าย · '+room.code)
   back.hidden=true
-  const later=setTimeout(()=>{back.hidden=false},12000)
-  if(!wait.open)wait.showModal()
+  const later=setTimeout(()=>{back.hidden=false;if(!wait.open)wait.showModal()},quiet?22000:12000)
+  if(!quiet&&!wait.open)wait.showModal()
   let q,latency=0
   for(;;){
    try{
@@ -48,20 +49,20 @@ function connect128(room,token,order,bar){
     q=await post({op:'meet',phase,move,filmReset24:!!G.filmReset24})
     latency=(performance.now()-sent)/2
     if(q.values)break
-    const names=room.p.filter((x,i)=>!x.bot&&eligible(i)&&!q.arrived.includes(i)).map(x=>x.name)
+    const names=room.p.filter((x,i)=>!x.bot&&eligible(i)&&(phase!=='break5'||G.teams[local(i)].members.length)&&!q.arrived.includes(i)).map(x=>x.name)
     status(label+' · พร้อม '+q.arrived.length+'/'+q.count+' · รอ '+names.join(' และ ')+' · '+room.code)
    }catch(e){status('กำลังเชื่อมต่อห้อง '+room.code+' ใหม่ · '+e.message);await pause(1400)}
-   await pause(550)
+   await pause(quiet?300:550)
   }
   await pause(Math.max(0,q.release-q.now-(phase.startsWith("photo")?latency:0)))
-  clearTimeout(later);busy.delete(phase);wait.close()
+  clearTimeout(later);busy.delete(phase);if(wait.open)wait.close()
   const get=i=>eligible(seat(i))?q.values[source(i)]?.[seat(i)]:[]
   try{done(get,q.values[0],q.arrived.map(local))}
   catch(error){console.error('V128 checkpoint',phase,error);status('เกิดข้อผิดพลาด · '+room.code+' · '+phase);back.hidden=false;wait.showModal()}
  }
  function group(key,list,cb){
   const obj={}
-  list.forEach((x,i)=>{if(source(i)===room.me)obj[seat(i)]=x??null})
+  list.forEach((x,i)=>{if((key==='break5'?seat(i):source(i))===room.me)obj[seat(i)]=x??null})
   return join(key,obj,(get,host,arrived)=>cb(order.map((_,i)=>get(i)),arrived))
  }
  function pick(key,i,x,cb){const list=[null,null,null];list[i]=x;return group(key,list,a=>cb(a[i]))}

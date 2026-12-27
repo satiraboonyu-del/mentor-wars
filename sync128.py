@@ -22,7 +22,7 @@ def meet(db,s,seat,b,t):
     active=list(range(len(s['p'])))
     late=b.get('late25') is True
     if late:
-        if not re.fullmatch(r'(restartheart|coaching6|academy6|cast|hearttake|heart|finalist|boost|coach|readylook|order|stride|pose|introfinal|show)[0-9]*',key):raise ValueError('invalid phase')
+        if not re.fullmatch(r'(restartheart|coaching6|academy6|cast|hearttake|heart|finalist|boost|coach|readylook|order|stride|pose|introfinal|show|shownew|break)[0-9]*',key):raise ValueError('invalid phase')
         roster=after_five(db,s)
         if roster:active=[i for i,ids in roster.items() if ids]
     humans=[i for i in active if not s['p'][i].get('bot')]
@@ -44,7 +44,7 @@ def meet(db,s,seat,b,t):
     rows=[row for row in rows if row[0] in humans]
     n=len(humans)
     ready=len(rows)==n
-    return dict(arrived=[r[0] for r in rows],count=n,now=t,release=(rows[-1][2] if rows else t)+900,values={i:json.loads(v) for i,v,_ in rows} if ready else None)
+    return dict(arrived=[r[0] for r in rows],count=n,now=t,release=(rows[-1][2] if rows else t)+(350 if b['phase'].startswith('show') else 900),values={i:json.loads(v) for i,v,_ in rows} if ready else None)
 
 def wire(doc):
     # Fail at build/test time if a V128 hook moves.
@@ -182,7 +182,7 @@ function active123(x,t)""")
     # Mission 8
     patch("s.phase='m8';run8()", """s.phase='m8';if(window.sdRoom)return sdRoom.pick('introfinal',sdRoom.leader25(),[s.last8.judge,Math.random()<.5],v=>{s.last8.judge=v[0];s.last8.flip122=v[1];run8()});run8()""")
     patch("else f.gains[j][code?0:2]+=livePlayer?points:rnd(5,10)","""else f.gains[j][code?0:2]+=livePlayer?points:rnd(5,10)
-  if(window.sdRoom)return sdRoom.group('show'+f.i,teams.map(()=>f.gains),xs=>{
+  if(window.sdRoom&&(code||(ring?i===13:i===5)))return sdRoom.group('show'+f.i,teams.map(()=>f.gains),xs=>{
    for(const x of f.order)f.gains[x]=xs[owner(x)][x];next()
   })""")
     patch("(livePlayer?'':'AI　·　')","(livePlayer?'':window.sdRoom?'รับชม　·　':'AI　·　')")
@@ -275,6 +275,215 @@ function active123(x,t)""")
     patch("if(!team(0).members.length)return select();chosen=", "if(!team(0).members.length)return cut('SPECTATOR',still(3,2)+'<h2>ค่ายของคุณไม่มีดาวรุ่งเหลือ</h2><p>รับชมต่อได้เลย สองค่ายที่เหลือเล่นต่อได้โดยไม่ต้องรอคุณ</p>',select,5);chosen=")
     # The single M6 wheel has no M8 multi-player "mine" collection.
     patch('(mine.length>1?36:39)*Math.sin(i*Math.PI/4)', '39*Math.sin(i*Math.PI/4)')
+    # Finale: seed challenges by scene and make each four-key block cover all directions.
+    patch("const arrows=['↑','→','↓','←'],seq=Array.from({length:h?8:4},(_,l)=>window.sdRoom?Math.floor(4*sdRoom.random('code'+f.i+'-'+l)):rnd(0,3)),spots=[2,2,4,4,4,8,8,8,8,8][i]", """const arrows=['↑','→','↓','←'],seq=[],spots=i<2?2:i<5?4:8
+ let seed27=window.sdRoom?(sdRoom.random('final27-'+f.i)*4294967296)>>>0:Math.floor(Math.random()*4294967296)
+ function random27(){seed27=(Math.imul(seed27,1664525)+1013904223)>>>0;return seed27/4294967296}
+ function mix27(list){for(let x=list.length-1;x>0;x--){let y=Math.floor(random27()*(x+1));[list[x],list[y]]=[list[y],list[x]]}return list}
+ for(let block=0;block<(h?3:2);block++){
+  let dirs=mix27([0,1,2,3])
+  if(dirs[0]===seq.at(-1)||dirs.every((v,l)=>seq[seq.length-4+l]===v))dirs.push(dirs.shift())
+  if(dirs[0]===seq.at(-1))dirs.push(dirs.shift())
+  seq.push(...dirs)
+ }
+ const half27=i===2?9:7,phase27=random27()*6.28,center27=t=>50+Math.sin(phase27+t/(i===2?850:570))*29
+ const blanks27=[3+Math.floor((window.sdRoom?sdRoom.random('blankA27'):f.blankA27??=(Math.random()))*3),9+Math.floor((window.sdRoom?sdRoom.random('blankB27'):f.blankB27??=(Math.random()))*4)]
+ const trap27=ring&&blanks27.includes(i)""")
+    patch("for(let i=0;i<10;i++)seq.push({type:'ring'", "for(let i=0;i<14;i++)seq.push({type:'ring'")
+    patch("ring?2100-i*110","ring?1650-i*65")
+    patch("ring?'THRONE　'+tag(i+1)+' / 10'", "ring?'THRONE　'+tag(i+1)+' / 14'")
+    patch("9+Math.floor(i*4/10)","9+Math.floor(i*4/14)")
+    patch("แตะ ⭐ ในวงของคุณพร้อมกัน · 10 ข้อ","แตะ ⭐ พร้อมกัน 14 ข้อ · ไม่มีดาวให้รอ 2 ข้อ")
+    patch(" · แตะ ⭐ 10 ข้อ"," · แตะ ⭐ 14 ข้อ · ไม่มีดาวให้รอ 2 ข้อ")
+    patch("  label='⭐'", "  label='แตะ ⭐ เท่านั้น · ไม่มีดาวให้รอ'")
+    patch("target=window.sdRoom?Math.floor((spots||2)*sdRoom.random('ring'+f.i)):rnd(0,(spots||2)-1)", """target=trap27?-1:Math.floor(random27()*spots)
+ const shift27=2*Math.PI*random27()
+ function pop27(good,value){
+  flash(good)
+  const el=$('feedback8');el.textContent=value
+  el.animate?.([{opacity:0,transform:'translateY(6px) scale(.7)'},{opacity:1,transform:'scale(1.3)',offset:.35},{opacity:1,transform:'translateY(-3px)'}],{duration:340})
+ }""")
+    patch('let a=l*2*Math.PI/spots;', 'let a=shift27+l*2*Math.PI/spots;')
+    patch("answers[x]=good?2:0;flash(good)", "answers[x]=good?2:0;pop27(good,good?'+2':'ผิด · 0')")
+    patch("manual(x)?(answers[x]||0)", "manual(x)?(answers[x]??(trap27?2:0))")
+    patch("points=Math.min(10,points+.5);flash(true);live('p80','✦ '+Math.round(points*2)+' / 20 ✦');if(points===10){keys8=null;delay(commit,350)}","points=++n*.25;flash(true);live('p80','✦ '+n+' ครั้ง ✦ ');")
+    patch("||ms-last<65||mode==='tap'&&points>=10","||mode!=='tap'&&ms-last<65")
+    patch("Math.abs(rate(ms)-mid)<=12","Math.abs(rate(ms)-center27(ms))<=half27")
+    patch("mid=rnd(15,85);live('target8',(mid-12)+'%','left');lock=ms+320","lock=ms+320")
+    patch("if(streak===3)delay(commit,530)", "if(streak===3)live('feedback8','+10')")
+    patch("+(mid-12)+'%;width:24%", "+(center27(0)-half27)+'%;width:'+(2*half27)+'%")
+    patch("if(mode==='bar')live('bar8cursor',rate(ms)+'%','left')","if(mode==='bar'){live('target8',(center27(ms)-half27)+'%','left');live('bar8cursor',rate(ms)+'%','left')}")
+    patch("let good=found.includes(id);flash(good);points=cap(points+(good?1.25:-1),0,10)", "let good=found.includes(id),before=points;points=cap(points+(good?1.25:-1),0,10);pop27(good,(good?'+':'')+(points-before))")
+    patch("found=shuffle8(Array.from({length:16},(_,l)=>l)).slice(0,8)", "found=mix27(Array.from({length:16},(_,l)=>l)).slice(0,8),cells27=mix27(Array.from({length:16},(_,l)=>l))")
+    patch("12+l%4*25", "12+cells27[l]%4*25")
+    patch("13+(l>>2)*24","13+(cells27[l]>>2)*24")
+    patch("},555)\n  }\n  show()", "},h?370:450)\n  }\n  show()")
+    patch("delay(show,185)", "delay(show,130)")
+    patch("keys8=(id)=>hit(id)","""keys8=(id)=>hit(id)
+ // A spectator can wait quietly for the answering Director from the first frame.
+ if(code&&window.sdRoom&&!livePlayer&&!sdRoom.bot(owner(j))){
+  loop(()=>{const left=Math.max(0,duration-clock());live('timer8',left*100/duration+'%','width');live('left118',left?'กำลังตอบ · '+Math.ceil(left/1000)+' วิ':'รอผลคำตอบ');return left>0})
+  return commit()
+ }""")
+    patch("finished=true;keys8=null", """finished=true;keys8=null
+  if(ring)for(const x of mine)if(answers[x]==null)pop27(trap27,trap27?'+2':'พลาด · 0')""")
+    patch("  next()\n }\n function hit(id,auto=false)", "  if(ring)return delay(next,220)\n  next()\n }\n function hit(id,auto=false)")
+    patch("  let ms=clock()\n  if(ms>=duration){commit();return false}", "  let ms=clock()\n  if(finished)return false\n  if(ms>=duration){commit();return false}")
+    patch("return a.length?a.reduce((v,x)=>v+Number(x.score),0):null","return a.length?Math.max(...a.map(x=>Number(x.score))):null")
+    patch("return f.order.map(j=>{\n  let pre=", """const peak27=Math.max(0,...f.order.map(j=>f.gains[j].reduce((a,b)=>a+b,0)))
+ return f.order.map(j=>{
+  let pre=""")
+    patch("*40/(count||1)", "*30/(count||1)")
+    patch("return {j,raw:raw[j],pre,last,sum:pre+.6*last}", "const finale=peak27?70*last/peak27:0;return {j,raw:raw[j],pre,last,finale,sum:pre+finale}")
+    patch("M01–07 · 40%',pre,40)+meter120('M08 · 60%',last*.6,60)", "M01–07 · 30%',pre,30)+meter120('M08 · 70%',sum-pre,70)")
+    patch("วิธีคิดคะแนน · 40% + 60%", "วิธีคิดคะแนน · 30% + 70%")
+    patch("แต่ละด่าน M01–07 เทียบกับคะแนนสูงสุด", "ใช้ผลงานดีที่สุดของแต่ละคนใน M01–07 เทียบกับคะแนนสูงสุด")
+    patch("M08 เต็ม 100 คูณ 0.6", "M08 รวมคะแนนทั้งสามเกมแล้วหารด้วยคะแนนรวมที่สูงที่สุดในรอบชิง คูณ 70")
+    # M2 has its own embedded document, clock and progress bar.
+    after("function mwBuild(i){\n let doc=mwIds[i].map(n=>mwLines[n]).join('\\n').replace(/@mw(\\d+)@/g,(_,k)=>mwPics[k])", """
+ if(i===0)doc=doc.replace('fitDeadline6=Date.now()+90000','fitDeadline6=Date.now()+150000').replaceAll('fitLast6=91','fitLast6=151').replace('remaining/900)','remaining/1500)').replace('id="fitTime6">90 s','id="fitTime6">150 s').replace('rewards:[36000,30000,24000]','rewards:[54000,36000,27000]')
+ if(i===1)doc=doc.replace('"prize0": 36000, "prize1": 30000, "prize2": 24000','"prize0": 54000, "prize1": 36000, "prize2": 27000')
+ """)
+    patch("memory124=[2000,2200,2400,2400]", "memory124=[3000,3000,3000,4000]")
+    patch("ดูทั้งแถว 2–3 วิ","ดูทั้งแถว 3 วิ · 10 ตัว 4 วิ")
+    patch("practice:120,take:80,board:10","practice:120,take:95,board:10")
+    patch("open:at+memory,beat:memory/seq.length","open:at+memory+300,beat:memory/seq.length")
+    after("if($('row123').innerHTML!==row)$('row123').innerHTML=row", """
+ const opacity27=demo?Math.min(1,(x.open-t)/300):1
+ $('row123').style.opacity=String(opacity27)""")
+    # Quotes travel as Unicode code points, rendered exclusively by sdQuote.
+    patch("function beginBlack54(){", """function pack27(s){return Array.from((s||'').slice(0,120),v=>v.codePointAt(0))}
+function unpack27(a){return Array.isArray(a)?a.slice(0,120).filter(n=>Number.isInteger(n)&&n>=0&&n<=1114111).map(n=>String.fromCodePoint(n)).join(''):''}
+function pause27(no,go){
+ if(!window.sdRoom)return go()
+ if(!sdRoom.waiting())sdRoom.group('break'+no,[true,true,true],()=>go())
+}
+function need27(i){return Math.min(campaignNo54()===4?2:1,allowed9(i).length)}
+function sent27(b,i){return b.nominees.filter(n=>n.ti===i).length>=need27(i)}
+function free27(i){return allowed9(i).filter(p=>!G.black54.nominees.some(n=>n.id===p.id))}
+function beginBlack54(){""")
+    patch("losers:rs.slice(1).map(r=>r.teamIndex),nominees:[],phase:'prep',deadline:Date.now()+60000", "losers:rs.slice(1).map(r=>r.teamIndex).filter(i=>need27(i)),nominees:[],phase:campaignNo54()===4?'brief27':'prep',deadline:Date.now()+(campaignNo54()===4?7000:60000)")
+    patch("function autoNom54(ti){let p=lowest59(allowed9(ti)", "function autoNom54(ti){let p=lowest59(free27(ti)")
+    patch("||b.nominees.some(x=>x.ti===0))return;let p=allowed9(0).find", "||sent27(b,0))return;let p=free27(0).find")
+    patch("brief:blackBrief54,...(sdGet(b)?{quote79:sdGet(b)}:{})});save();blackView54()", "brief:blackBrief54,quote79:sdGet(b)});sdNotes.delete(b);blackPick54=null;blackBrief54=0;save();blackView54()")
+    patch("if(b.phase==='prep'){let changed=false;", "if(b.phase==='brief27'){if(!left)blackPhase54('prep',75);return}if(b.phase==='prep'){let changed=false;")
+    patch("if(!b.nominees.some(x=>x.ti===ti)&&(left===0", "while(!sent27(b,ti)&&(left===0")
+    patch("b.nominees.push(autoNom54(ti));changed=true","let n=autoNom54(ti);if(!ti&&sdGet(b)){n.quote79=sdGet(b);sdNotes.delete(b)}b.nominees.push(n);changed=true")
+    patch("if(b.nominees.length===b.losers.length){","if(b.losers.every(i=>sent27(b,i))){")
+    patch("const n=b.nominees.find(x=>x.ti===i);return n?[n.id,n.brief]:null", "return b.nominees.filter(n=>n.ti===i).map(n=>[n.id,n.brief,pack27(n.quote79)])")
+    patch("b.nominees=b.losers.map(ti=>({ti,id:xs[ti][0],brief:xs[ti][1]}))","b.nominees=b.losers.flatMap(ti=>{let a=xs[ti];return (Array.isArray(a[0])?a:[a]).map(([id,brief,q])=>({ti,id,brief,quote79:unpack27(q)}))})")
+    patch("if(b.phase==='prep'){let own=b.losers.includes(0),sent=b.nominees.some(x=>x.ti===0);if(!allowed9(0).some(p=>p.id===blackPick54))blackPick54=allowed9(0)[0]?.id;", """if(b.phase==='brief27'){
+ content=`<div class="host125"><div role="img" aria-label="พิธีกร" style="background-image:url(${Film66.host126})"></div><small>THE STAR COUNCIL · MISSION 04</small><h2>สองค่ายที่แพ้ ส่งดาวรุ่งค่ายละ 2 คน</h2><p>จากทั้ง 4 คน Director ผู้ชนะเลือกออกได้เพียง 1 คน ที่เหลือจะกลับค่ายครับ</p>${clock}</div>`
+ }else if(b.phase==='prep'){let own=b.losers.includes(0),sent=sent27(b,0);if(!free27(0).some(p=>p.id===blackPick54))blackPick54=free27(0)[0]?.id;""")
+    patch("เลือกสมาชิก 1 คน และบรีฟสิ่งที่จะพูดกับเมเทอร์ผู้ชนะ","เลือกตัวแทนทีละคนและยืนยันบทพูด · คนที่ '+(1+b.nominees.filter(n=>!n.ti).length)+' / '+need27(0)+'")
+    patch("b.nominees.some(x=>x.ti===i)?'✓ ส่งตัวแทนแล้ว'", "sent27(b,i)?'✓ ส่งตัวแทนครบแล้ว'")
+    patch("contestant54(p,0,!allowed9(0).includes(p)?", """contestant54(p,0,b.nominees.some(n=>n.id===p.id)?'<b>✓ ยืนยันแล้ว</b>':!allowed9(0).includes(p)?""")
+    patch('onclick="lockNom54()">ยืนยันส่ง','onclick="lockNom54()">ยืนยันบทพูดและส่ง')
+    patch("ก่อนเปิดประวัติและค่าสถานะของทั้งสองคน","ก่อนเปิดประวัติและค่าสถานะของทุกคน")
+    patch("s.teams.map((t,i)=>f.nom[i]??(f.rank[0]!==i?fallback(i):null)),xs=>{f.nom=xs;phase(k,true)}", """s.teams.map((t,i)=>[f.nom[i]??(f.rank[0]!==i?fallback(i):null),f.lines38?.[i]||0,pack27(f.quotes79?.[i]||(!i?sdGet(f):''))]),xs=>{
+ const a=xs.map(v=>Array.isArray(v)?v:[v,0,[]]);f.nom=a.map(v=>v[0]);f.lines38=a.map(v=>v[1]);f.quotes79=a.map(v=>unpack27(v[2]));phase(k,true)}""")
+    patch("ok?'ยืนยันส่ง '+esc(p.n)+' เข้าห้องดำ'", "ok?'ยืนยันบทพูดและส่ง '+esc(p.n)+' เข้าสภา'")
+    patch("a.nom.filter(x=>x.i===i).map(x=>x.id)),xs=>{a.nom=eligible().filter(x=>xs[x.i].includes(x.id));throne(true)}", """a.nom.filter(x=>x.i===i).map(x=>[x.id,i?0:a.brief58||0,pack27(i?'':sdGet(a))])),xs=>{
+ a.nom=eligible().filter(x=>{const v=xs[x.i].find(y=>(Array.isArray(y)?y[0]:y)===x.id);if(v==null)return false
+ if(Array.isArray(v)){x.brief=v[1];x.quote79=unpack27(v[2])}return true});throne(true)}""")
+    patch("x.brief=x.i?j:(a.brief58||0);if(!x.i&&sdGet(a))", "if(!shared)x.brief=x.i?j:(a.brief58||0);if(!shared&&!x.i&&sdGet(a))")
+    patch('onclick="Battle57.next()">ยืนยันส่งเข้าห้องดำ','onclick="Battle57.next()">ยืนยันบทพูดและส่งเข้าสภา')
+    # Manual intermission after each council.
+    patch("if(!left)nextTraining54()", "return")
+    patch("if(b.phase==='survivor'&&b.deadline<=Date.now()&&!online8()){nextTraining54();return}", "if(b.phase==='survivor')return;")
+    patch("||G.black54.deadline>Date.now())return;stopBlack54()", ")return;stopBlack54()")
+    patch('<div class="auto19">ทุกทีมกลับ Academy อัตโนมัติใน ${clock} s<progress id="return19" max="20000" value="${Math.max(0,b.deadline-Date.now())}"></progress></div>', """<button class="gold" style="width:100%" onclick="pause27(campaignNo54(),nextTraining54)">พร้อมไป STAR ACADEMY ›</button>""")
+    patch("if(G.stage==='pending3'&&G.film?.phase==='final')return [G.film,'academy4',20,Zero50.after]", "if(G.stage==='pending3'&&G.film?.phase==='final')return")
+    patch('onclick="Zero50.after()"','onclick="pause27(3,Zero50.after)"')
+    patch("btn('ไป Academy · Semi Final','next()'),20,Film66.academy", "btn('พร้อมไป STAR ACADEMY','next()'),0,()=>pause27(5,Film66.academy)")
+    patch("screen('return','<section class=\"blackHero54\">'+reveal22(teams()[a.winner])", "screen('return','<section class=\"blackHero54\">'+reveal22(teams()[a.winner])".replace('blackHero54','blackHero54 return27'))
+    patch("</div></div></section>',20,end)","</div></div></section>'+btn('ดูผลสรุป','next()'),0,end)")
+    patch('<section class="b57" data-view="${k}">','<section class="b57 ${k===\'door\'?\'blackRoom54 door27\':\'\'}" data-view="${k}">')
+    patch("first?6:0,()=>'<div class=\"title93", "0,()=>'<div class=\"title93")
+    patch("()=>Semi113.begin())+' '", "()=>pause27(6,()=>Semi113.begin()))+' '")
+    patch("lastWords57[(b.nominees[0].id+b.nominees.indexOf(n))%lastWords57.length]", "sdQuote(n.quote79||Zero50.lines()[n.brief]?.[1]||lastWords57[0])")
+    patch('<button id="cut57${x.id}"', '<blockquote>“${sdQuote(x.quote79||lines58[(x.brief??0)%lines58.length][1])}”</blockquote><button id="cut57${x.id}"')
+    # A sixth battle can finish tied 2-2-2. Free every surviving model for sudden death.
+    patch('done=a.wins.includes(3)||a.rounds.length===6','done=a.wins.some(n=>n>=3)')
+    after('function available(i,extra=[]){', "\n if(b().rounds.length>=6)return teams()[i].members.slice()")
+    patch("หากครบ 6 รอบแต้มเสมอ จะเทียบค่าเฉลี่ยคะแนนรายคน คะแนนเดี่ยวสูงสุด แล้วจึงดูผลรอบล่าสุด","ใครถึง 3 แต้มก่อนชนะ ถ้าเสมอ 2–2–2 เปิดรอบตัดสิน เลือกใครก็ได้ในค่าย แม้เพิ่งลงแข่ง")
+    patch('ชนะ 3 รอบก่อน เข้าสู่ไฟนอล','ค่ายแรกที่ได้ 3 แต้มชนะ')
+    patch("Battle 0${r+1} · ${p?", "${r>=6?'รอบตัดสิน 2–2–2 · เลือกได้ทุกคน':'Battle 0'+(r+1)} · ${p?")
+    patch("${a.wins[i]<3?'<p>ตัดสินด้วยคะแนนรายบุคคลเมื่อครบ 6 รอบ</p>':''}", "${a.rounds.length===7?'<p>ผู้ชนะรอบตัดสิน</p>':''}")
+    patch("done?'ประกาศผู้ชนะ':'เลือกคนรอบถัดไป'", "done?'ประกาศผู้ชนะ':a.rounds.length===6?'รอบตัดสิน · ส่งใครก็ได้':'เลือกคนรอบถัดไป'")
+    # A single ledger per season prevents duplicate awards on reload.
+    patch('function collect54(data){', """function reward27(no,results){
+ const ledger=G.rewards27??={}
+ if(ledger[no])return ledger[no]
+ const funds=G.teams.map(()=>0)
+ for(const [i,r] of results.entries()){
+  const team=G.teams[r.teamIndex]
+  if(!team||team.eliminated||!team.members.length)continue
+  r.reward=[54000,36000,27000][i]||0
+  funds[r.teamIndex]=r.reward;team.fund=(team.fund||0)+r.reward
+ }
+ ledger[no]=funds
+ return funds
+}
+function payline27(no){
+ return '<div class="pay27">'+G.teams.map((t,i)=>({t,v:G.rewards27?.[no]?.[i]||0})).filter(x=>x.v).sort((a,b)=>b.v-a.v).map(({t,v})=>'<span style="color:'+COLORS[t.colorIndex]+'">'+esc(t.name)+' +'+cash(v)+' G</span>').join('')+'</div>'
+}
+function collect54(data){""")
+    patch('t.fund+=r.reward||0;', '')
+    patch("G.results=results;G.history54.push({no,results});", "reward27(no,results);G.results=results;G.history54.push({no,results});")
+    patch("reward:0}))}];phase('third')", "reward:0}))}];reward27(3,G.history54.at(-1).results);phase('third')")
+    patch("สรุปผลและ Safe Zone'}</h2>", "สรุปผลและ Safe Zone'}</h2>${payline27(3)}")
+    patch("delete G.black54;beginBlack54()", "reward27(4,G.results);delete G.black54;beginBlack54()")
+    patch("ที่เหลือจะกลับค่ายครับ</p>${clock}", "ที่เหลือจะกลับค่ายครับ</p>${payline27(4)}${clock}")
+    after("G.history54=[...(G.history54||[]).filter(h=>h.no!==5),{no:5,results:G.results}]", ";reward27(5,G.results)")
+    patch("points()+'<h2>อันดับรายบุคคล · คะแนนดีที่สุด", "points()+payline27(5)+'<h2>อันดับรายบุคคล · คะแนนดีที่สุด")
+    after('champ=rank[0].i\n', """ const results27=[...new Set(rank.map(x=>x.i))].map((teamIndex,k)=>({teamIndex,rank:k+1,name:team(teamIndex).name,total:best(rank.find(x=>x.i===teamIndex)),shots:rank.filter(x=>x.i===teamIndex&&best(x)>=0).map(x=>({id:x.p.id,talent:x.p.n,score:best(x)}))}))
+ reward27(6,results27)
+ g.history54=[...(g.history54||[]).filter(h=>h.no!==6),{no:6,results:results27}]
+ save()
+""")
+    patch("()=>remaining().length?chooseFrom(champ,remaining(),wild,true):wild(),15,'win'", """()=>page('MISSION 06　/　CHAMPION',6,()=>'<section class="champ27" style="--team:'+color(champ)+'"><div class="hosts27">'+still(3,2)+'</div><h2>“ดาวที่ทำให้เราทั้งสามเชื่อในความรักคืนนี้คือ '+esc(rank[0].p.n)+'”</h2><div class="pair27"><figure>'+mentor(champ)+'<figcaption>Director · '+name(champ)+'</figcaption></figure><figure>'+face(rank[0].p)+'<figcaption>'+esc(rank[0].p.n)+' · '+best(rank[0])+' คะแนน</figcaption></figure></div>'+payline27(6)+'</section>',()=>remaining().length?chooseFrom(champ,remaining(),wild,true):wild(),'win'),15,'win'""")
+    patch("ฝึกเพิ่ม</p>'+mode()+row(choice)+panel+guide", """ฝึกเพิ่ม</p>'+mode()+row(choice)+panel+(i!=null&&G.rewards27?.[6]?.[i]&&!s.spent27?.[i]?btn('ใช้รางวัล M06 '+cash(G.rewards27[6][i])+' G เพิ่ม '+(G.rewards27[6][i]/9000)+' TP',()=>{
+    const v=G.rewards27[6][i];if(s.spent27?.[i]||teams[i].fund<v||Date.now()>=s.end)return
+    ;(s.spent27??={})[i]=true;teams[i].fund-=v;s.points[i]+=v/9000;save();training(true)
+   },'prime113'):'')+guide""")
+    patch("let grace=cap(.12+(.65*mix(4)+.35*mix(5)-60)*.006,.03,.4)", "let grace=cap(.12+(.65*mix(4)+.35*mix(5)-60)*.006,.03,.4)+.08")
+    patch("if(ms>=(h?15000:ai))", "if(Math.abs(ms-10000)<=t.grace*1000)live('tap113','#168453','background');else live('tap113','','background');if(ms>=(h?15000:ai))")
+    # Shared styles are injected with V128 to include both preview and online.
+    patch('</style><header>', """
+#app .door27{position:fixed;inset:0;z-index:9999;box-sizing:border-box;overflow:auto;max-width:none;width:100%;height:100dvh;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom);background:radial-gradient(ellipse at bottom,#561525,#090615 73%);display:grid;align-content:center}
+#app .door27 #door57{width:min(86vw,47dvh,580px);max-height:76dvh;margin:auto}
+#app .door27 h1{font-size:clamp(16px,3vh,32px);margin:5px}
+.pay27,.pair27{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px auto;font-weight:700}
+.pay27 span{padding:8px 12px;border-radius:12px;background:#100c20}
+.champ27{max-width:900px;margin:auto;text-align:center;background:radial-gradient(ellipse at center,#6b492f66,transparent)}
+.champ27 .hosts27{height:min(24svh,215px);overflow:hidden;display:grid;place-content:center;grid-template-columns:min(90%,420px)}
+.champ27 .pair27 figure{width:42%;margin:0;color:var(--team)}
+#app .champ27 figure img{width:100%;height:min(30svh,320px);object-fit:cover;object-position:50% 22%;border:2px solid #ffd480;border-radius:18px;box-shadow:0 0 24px #e9ae4966}
+#feedback8{display:inline-block}
+</style><header>""")
+    # Keep active saves aligned when a ten-question V2.6 throne sequence has already finished.
+    patch('s.last8={order,i:0,judge:', 's.last8={order,v27:true,i:0,judge:')
+    after("const throne=seq.length", """
+ if(!f.v27){
+  const start=throne+1,rings=ids.length===3?3:1
+  if(f.i>=start)f.i+=4*Math.min(rings,Math.floor((f.i-start)/10))
+  f.v27=true
+ }""")
+    patch("sdRoom.group('show'+f.i", "sdRoom.group('shownew'+f.i")
+    patch("for(let i of losers)if(rest.some(x=>x.i===i)", "for(let i of losers.sort((i,j)=>window.sdRoom?sdRoom.seat(i)-sdRoom.seat(j):i-j))if(rest.some(x=>x.i===i)")
+    patch("r.results.find(q=>q.teamIndex===i).shots=roster.flatMap((p,j)=>rec.points[j]?[{talent:p.n,score:rec.points[j],round:f.picks[i]+1,pose:'MY LIPS',success:true}]:[])", """r.results.find(q=>q.teamIndex===i).shots=roster.flatMap((p,j)=>{
+  const best=Math.max(0,...f.records[i].map(x=>x.points[j]||0))
+  return best?[{id:p.id,talent:p.n,score:best,round:f.records[i].findIndex(x=>x.points[j]===best)+1,pose:'MY LIPS',success:true}]:[]
+ })""")
+    patch("score:scores.length&&scores.length===shots.length?+sum(scores).toFixed(2):null", "score:scores.length?Math.max(...scores):null")
+    patch("สองค่ายที่แพ้ ส่งดาวรุ่งค่ายละ 2 คน</h2><p>จากทั้ง 4 คน Director ผู้ชนะเลือกออกได้เพียง 1 คน ที่เหลือจะกลับค่ายครับ", """สองค่ายที่แพ้ ส่งดาวรุ่งค่ายละ 2 คน</h2><p>${b.losers.every(i=>need27(i)===2)&&b.losers.length===2?'จากทั้ง 4 คน':'ค่ายที่เหลือคนเดียวส่งได้ 1 คน'} Director ผู้ชนะเลือกออกได้เพียง 1 คน ที่เหลือจะกลับค่ายครับ""")
+    patch("a=b();for(let x of eligible())if(!x.i&&a.nom.length", "a=b();if(!shared)for(let x of eligible())if(!x.i&&a.nom.length")
+    patch('id="feedback8"', 'id="feedback8" aria-live="polite"')
+    patch('#feedback8{display:inline-block}',"""#feedback8{display:inline-block}
+#app .sf113 .formula8{gap:clamp(2px,.85vw,6px);max-width:100%}
+#app .sf113 .formula8 i{min-width:0;padding:0;line-height:1.05;box-sizing:border-box}
+#app .sf113 #target8{transition:none}""")
     return doc
 
 def wardrobe(db,s,seat,b,t):
