@@ -179,12 +179,42 @@ def recruit(s,t):
     for p in s['p']:p.update(seen=[],fav=[],done=False)
     phase(s,'scout',t,90)
 
+def pictures29(db,images):
+    import base64
+    if not images:return []
+    check(isinstance(images,list) and len(images)==5)
+    db.execute("CREATE TABLE IF NOT EXISTS portraits29(id TEXT PRIMARY KEY,data BLOB)")
+    paths=[]
+    for data in images:
+        if not data:paths.append(None);continue
+        check(isinstance(data,str) and len(data)<=270000 and data.startswith('data:image/jpeg;base64,'),'รูปใหญ่เกินไป')
+        raw=base64.b64decode(data.split(',',1)[1],validate=True)
+        check(raw.startswith(bytes.fromhex('ffd8ff')) and raw.endswith(bytes.fromhex('ffd9')))
+        key=secrets.token_hex(20)
+        db.execute('INSERT INTO portraits29 VALUES(?,?)',(key,raw))
+        paths.append('/portrait/'+key)
+    return paths
+
+def strategy29(s,t):
+    bot=s['p'][2]
+    if not bot.get('bot'):return
+    if 'plan29' not in s:s['plan29']=random.choice(['wait','late','select','spread'])
+    plan=s['plan29'];j=s['j'];remaining=len(s['deck'])-j
+    need=4-len(bot['stars'])
+    if need<=0:return
+    strength=sum(s['pool'][str(s['lot'])]['s'])/6
+    skip=(plan=='wait' and j<4) or (remaining>need+1 and random.random()<dict(wait=.12,late=.64 if j<8 else .06,select=.66 if strength<55 else .06,spread=.18)[plan])
+    cap=bot['cash']-(need-1)*100
+    value=bot['cash']/need*(1+(strength-55)/85+random.uniform(-.25,.18))
+    s.update(aiBid=0 if skip else max(100,int(min(cap,value)//100)*100),aiNext=t+random.randint(1200,3500) if skip else t+random.randint(8500 if plan=='late' else 1800,11500))
+
 def phase(s,k,t,duration):
     s.update(i=s['i']+1,k=k,start=t,end=t+duration*1000)
     for p in s['p']:p.update(done=bool(p.get('bot')),mark=0,blocked=0)
     if k=='auction':
         s['j']+=1
         s.update(lot=s['deck'][s['j']],leader=-1,price=0,feed=[],extensions=0,aiBid=random.randint(9,32)*100,aiNext=t+5000)
+        strategy29(s,t)
         for p in s['p']:p['done']=len(p['stars'])>=4 or p['cash']<100
     if k=='fill':
         s['turn']=next(i for i in s['order'] if len(s['p'][i]['stars'])<4)
@@ -307,7 +337,7 @@ def dispatch(path,b,token):
             check(p['avatar'] in (None,avatar),'ยืนยัน Director ไปแล้ว')
             check(all(x is p or x['avatar']!=avatar for x in s['p']),'มีคนเลือก Director นี้แล้ว กรุณาเลือกใหม่')
             check(name and name!='AI • Nova' and all(x is p or x['name']!=name for x in s['p']),'กรุณาใช้ชื่อที่ไม่ซ้ำ')
-            if p['avatar'] is None:p.update(name=name,avatar=avatar,profile=skills(b.get('profile')))
+            if p['avatar'] is None:p.update(name=name,avatar=avatar,profile=skills(b.get('profile')),pictures29=pictures29(db,b.get('pictures29')))
         if op=='wardrobe':
             from sync128 import wardrobe
             return wardrobe(db,s,me,b,t)
@@ -324,7 +354,7 @@ def dispatch(path,b,token):
                 while db.execute('SELECT 1 FROM dynasty129 WHERE code=?',(dest,)).fetchone():dest=secrets.token_hex(3).upper()
                 new=dict(code=dest,photo23=s.get('photo23',False) or b.get('photo23') is True,classGate128=True,live128=s.get('live128',False) or b.get('live128') is True,useNative=False,replayLobby=True,k='lobby',i=-1,m=0,start=0,end=0,p=[],deck=s['deck'],pool=s['pool'],traps={a:random.sample(range(n),c) for a,n,c in [('flower',5,1),('hug',10,2),('kiss',15,2)]})
                 for x in s['p']:
-                    y=player(x['name'],x['avatar'])
+                    y=player(x['name'],x['avatar']);y['pictures29']=x.get('pictures29',[])
                     for key in ('profile','stars','cash','seen','fav','bot'):
                         if key in x:y[key]=x[key]
                     new['p'].append(y)
@@ -390,14 +420,14 @@ def dispatch(path,b,token):
         if op!='poll' or old!=(s['i'],s.get('price'),len(s.get('feed',[]))):
             db.execute('INSERT OR REPLACE INTO dynasty129 VALUES (?,?,?)',(code,json.dumps(s),t))
         elif t%60000<1000:db.execute('UPDATE dynasty129 SET updated=? WHERE code=?',(t,code))
-        out={k:v for k,v in s.items() if k not in ('p','traps','aiBid','pool','aiNext','archive')}
+        out={k:v for k,v in s.items() if k not in ('p','traps','aiBid','pool','aiNext','plan29','archive')}
         if 'pool' in s:
             known=set(s['deck']) if s['k']=='native128' else set(p['seen'])|{v for x in s['p'] for v in x['stars']}
             out['pool']={v:x if int(v) in known else dict(pic=x['pic']) for v,x in s['pool'].items()}
             if s['i'] < -1:out['archive']=s['archive']
         out.update(me=me,now=t,error=error,p=[])
         for a,x in enumerate(s['p']):
-            info={k:x[k] for k in ('name','avatar','profile','stars','cash','gear','scores','star','done','bot') if k in x}
+            info={k:x[k] for k in ('name','avatar','pictures29','profile','stars','cash','gear','scores','star','done','bot') if k in x}
             if a==me:info.update({k:v for k,v in x.items() if k!='key'})
             out['p'].append(info)
         if s['m']==8 and s['k'] in ('third','pair'):

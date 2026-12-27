@@ -484,6 +484,70 @@ function collect54(data){""")
 #app .sf113 .formula8{gap:clamp(2px,.85vw,6px);max-width:100%}
 #app .sf113 .formula8 i{min-width:0;padding:0;line-height:1.05;box-sizing:border-box}
 #app .sf113 #target8{transition:none}""")
+    patch("G.filmReset24&&k==='take'","k==='take'")
+    patch("unlock45();a.k='live';a.wall=Date.now();a.pending=null;save();view()", """unlock45()
+ const launch29=()=>{a.k='live';a.wall=Date.now();a.pending=null;save();view()}
+ if(window.sdRoom&&!a.solo&&a.k==='choose')return sdRoom.group('zerostart'+a.r,[1,1,1],launch29)
+ launch29()""")
+    after("if(i===0)doc=doc.replace('fitDeadline6=Date.now()+90000','fitDeadline6=Date.now()+150000')", """
+ .replace('function countdown3(){', "function countdown3(shared29=false){if(!shared29&&!tutorial&&host7.sdRoom){counting3=true;document.getElementById('walk').disabled=true;return host7.sdRoom.group('walkstart'+round,[1,1,1],()=>countdown3(true))}")
+ .replace('progress7("score");tone(720,.4);', `if(host7.sdRoom&&!tutorial){
+    let all=[records,...rivals]
+    return host7.sdRoom.group('walkscore'+round,all.map(rows=>{let {m,perfect,raw,wow,score,pose}=rows.at(-1);return {m,perfect,raw,wow,score,pose}}),xs=>{
+     xs.forEach((row,i)=>{all[i][round]={...row,round:round+1,name:teams7[i].members[row.m].n??teams7[i].members[row.m].name}})
+     showScore29(records[round])
+    })
+   }
+   showScore29(r)
+ }
+ function showScore29(r){let p=plan[round],pose=r.pose;progress7("score");tone(720,.4);`)
+ .replace('all[a].map(r=>r.score))||a-b','all[a].map(r=>r.score))||(host7.sdRoom?host7.sdRoom.seat(a)-host7.sdRoom.seat(b):a-b)')
+ """)
+    patch("function gown13(w,k){", """function gown13(w,k){
+ if(w.pictures29?.[k+1])return w.pictures29[k+1]
+ if(w.pictures29?.[0])return w.pictures29[0]""")
+    patch('function setupPage(){', """let images29=Array(5).fill(null),loading29=0
+function readyPics29(){if(!loading29)return true;alert('กรุณารอให้รูปโหลดเสร็จ');return false}
+function pictureFields29(){
+ images29=Array(5).fill(null)
+ return '<section><h3>รูป Director · สูงสุด 5 รูป</h3><p>รูปแรกใช้ระหว่างเล่น อีก 4 รูปใช้ตอนเข้าห้องตัดสินตามจำนวนครั้งที่ชนะ ผู้เล่นในห้องจะเห็นรูปที่เลือก</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px">'+images29.map((_,i)=>`<div style="text-align:center"><label style="cursor:pointer;display:block">${i?'ชนะ '+i+' ครั้ง':'รูปทั่วไป'}<div id="slot29${i}" style="border:1px dashed #ceac73;border-radius:10px;aspect-ratio:4/5;display:grid;place-items:center;background-size:cover;background-position:center;font-size:24px">＋</div><input style="width:100%;font-size:11px" type="file" accept="image/jpeg,image/png,image/webp" onchange="readPic29(this,${i})"></label><button type="button" onclick="clearPic29(this.parentNode.querySelector('input'),${i})">ลบ</button></div>`).join('')+'</div></section>'
+}
+function clearPic29(input,i){
+ input.value='';images29[i]=null
+ const slot=$('slot29'+i);slot.style.backgroundImage='';slot.textContent='＋'
+}
+async function readPic29(input,i){
+ const file=input.files[0],set=images29
+ if(!file)return
+ loading29++
+ const url=URL.createObjectURL(file)
+ try{
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15000000)throw Error()
+  const img=new Image();img.src=url;await img.decode()
+  const c=document.createElement('canvas'),scale=Math.min(1,512/Math.max(img.width,img.height))
+  c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale))
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height)
+  const value=c.toDataURL('image/jpeg',.82)
+  if(value.length>270000)throw Error()
+  if(set!==images29||input.files[0]!==file)return
+  images29[i]=value
+  const slot=$('slot29'+i);slot.style.backgroundImage='url('+value+')';slot.textContent=''
+ }catch{if(set===images29&&input.files[0]===file){clearPic29(input,i);alert('กรุณาเลือกรูป JPG, PNG หรือ WebP ไม่เกิน 15 MB')}}
+ finally{URL.revokeObjectURL(url);loading29--}
+}
+function setupPage(){""")
+    patch('<label>หรืออัปโหลดรูปของคุณ<input type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadAvatar(this)"></label>', '${pictureFields29()}')
+    patch("function startSeason(){let n=", "function startSeason(){if(!readyPics29())return;let n=")
+    patch("name:n,profile,avatar:draft.avatar,colorIndex:", "name:n,profile,avatar:images29[0]||draft.avatar,colorIndex:")
+    patch("avatar:i?avatarArt(ids13[i-1]):draft.avatar", "pictures29:i?[]:images29.slice(),avatar:i?avatarArt(ids13[i-1]):images29[0]||draft.avatar")
+    patch("if(ring)for(const x of (j==null?f.order:[j]))f.gains", """const before29=f.gains.map(row=>row.slice())
+  if(ring)for(const x of (j==null?f.order:[j]))f.gains""")
+    patch("if(window.sdRoom&&(code||(ring?i===13:i===5)))return sdRoom.group('shownew'+f.i,teams.map(()=>f.gains),xs=>{", """const details=f.details29??=stars.map(()=>[[],[],[]])
+  const part=code?0:ring?1:2
+  for(const x of (j==null?f.order:[j]))details[x][part][code?h:i]=f.gains[x][part]-before29[x][part]
+  if(window.sdRoom&&(code||(ring?i===13:i===5)))return sdRoom.group('shownew'+f.i,teams.map(()=>f.gains.map((row,x)=>[...row,details[x]])),xs=>{""")
+    patch("for(const x of f.order)f.gains[x]=xs[owner(x)][x];next()", """for(const x of f.order){let row=xs[owner(x)][x];f.gains[x]=row.slice(0,3);if(row[3])details[x]=row[3]}next()""")
+    patch("+'　·　โชว์ '+f.gains[j][2]+'</small></section>'", """+'　·　โชว์ '+fmt(f.gains[j][2])+'</small><details style="overflow-wrap:anywhere"><summary>แจกแจงคะแนน Mission 08 · '+fmt(last)+' คะแนน</summary>'+['สัมภาษณ์','เก็บดาว','โชว์'].map((label,k)=>'<p>'+label+' · '+(f.details29?.[j]?.[k]?.map(v=>fmt(v??0)).join(' + ')||'ยอดรวม')+' = '+fmt(f.gains[j][k])+'</p>').join('')+'<p>คะแนนรอบชิง '+fmt(last)+(list.some(x=>x.last>0)?' ÷ '+fmt(Math.max(...list.map(x=>x.last)))+' × 70 = '+fmt(sum-pre):' · ไม่มีคะแนน')+'</p><b>รวม '+fmt(pre)+' + '+fmt(sum-pre)+' = '+fmt(sum)+'</b></details></section>'""")
     return doc
 
 def wardrobe(db,s,seat,b,t):

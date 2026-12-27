@@ -72,7 +72,7 @@ window.beginNative128=(room,token)=>{
  const pool=room.deck.map(id=>({...room.pool[id],id:id+1,n:names[id]}))
  const teams=order.map(i=>{
  const p=room.p[i]
- return {name:p.name,profile:{...p.profile,name:p.name},money:p.cash,fund:100000,colorIndex:i,avatar:avatarArt(p.avatar),avatarIndex:p.avatar,members:p.stars.map(id=>pool.find(x=>x.id===id+1))}
+ return {name:p.name,profile:{...p.profile,name:p.name},money:p.cash,fund:100000,colorIndex:i,pictures29:p.pictures29,avatar:p.pictures29?.[0]||avatarArt(p.avatar),avatarIndex:p.avatar,members:p.stars.map(id=>pool.find(x=>x.id===id+1))}
  })
  const own=teams[0]
  window.roomKey128=key

@@ -54,7 +54,7 @@ function connect128(room,token,order,bar){
    }catch(e){status('กำลังเชื่อมต่อห้อง '+room.code+' ใหม่ · '+e.message);await pause(1400)}
    await pause(quiet?300:550)
   }
-  await pause(Math.max(0,q.release-q.now-(phase.startsWith("photo")?latency:0)))
+  await pause(Math.max(0,q.release-q.now-latency))
   clearTimeout(later);busy.delete(phase);if(wait.open)wait.close()
   const get=i=>eligible(seat(i))?q.values[source(i)]?.[seat(i)]:[]
   try{done(get,q.values[0],q.arrived.map(local))}
