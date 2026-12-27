@@ -23,7 +23,7 @@ function connect128(room,token,order,bar){
  bar.onclick=async()=>{
   if(!confirm('เปิดห้องสำเนาเริ่ม Mission 1 โดยเก็บทีมเดิมไว้? เจ้าของห้องต้องสร้างก่อน แล้วให้เพื่อนกดตามจากห้องเดิม'))return
   try{
-   const x=await post({op:'replay'})
+   const x=await post({op:'replay',photo23:true})
    sessionStorage.setItem('sd129:'+x.code,x.token)
    if(!localStorage.getItem('sd129:'+x.code))localStorage.setItem('sd129:'+x.code,x.token)
    localStorage.setItem('sd129room',x.code)
@@ -33,21 +33,24 @@ function connect128(room,token,order,bar){
  async function join(phase,move,done){
   if(busy.has(phase))return
   busy.add(phase)
-  status('✦ กำลังรวมผลจากทุกค่าย · '+room.code)
+  const label=phase.startsWith('photo')?'📷 Mission 1 · '+(phase.match(/[1-5]$/)?'ภาพ '+phase.slice(-1)+'/5':'เตรียมเริ่ม'):'✦'
+  status(label+' · กำลังซิงก์ทุกค่าย · '+room.code)
   back.hidden=true
   const later=setTimeout(()=>{back.hidden=false},12000)
   if(!wait.open)wait.showModal()
-  let q
+  let q,latency=0
   for(;;){
    try{
+    const sent=performance.now()
     q=await post({op:'meet',phase,move})
+    latency=(performance.now()-sent)/2
     if(q.values)break
     const names=room.p.filter((x,i)=>!x.bot&&!q.arrived.includes(i)).map(x=>x.name)
-    status('✦ พร้อม '+q.arrived.length+'/'+q.count+' · รอ '+names.join(' และ ')+' · '+room.code)
+    status(label+' · พร้อม '+q.arrived.length+'/'+q.count+' · รอ '+names.join(' และ ')+' · '+room.code)
    }catch(e){status('กำลังเชื่อมต่อห้อง '+room.code+' ใหม่ · '+e.message);await pause(1400)}
    await pause(550)
   }
-  await pause(Math.max(0,q.release-q.now))
+  await pause(Math.max(0,q.release-q.now-(phase.startsWith("photo")?latency:0)))
   clearTimeout(later);busy.delete(phase);wait.close()
   const get=i=>q.values[source(i)][seat(i)]
   try{done(get,q.values[0],q.arrived.map(local))}
@@ -69,12 +72,20 @@ function connect128(room,token,order,bar){
   const rewards=data.results.map(r=>r.reward||0)
   group('results'+m,a,rows=>{
    if(m===2)G.safe9=rows.map(r=>r.shield)
-   const results=rows.map((x,i)=>({...x,name:G.teams[i].name,teamIndex:i})).sort((x,y)=>y.total-x.total||seat(x.teamIndex)-seat(y.teamIndex))
+   const peak=i=>m===1&&room.photo23?Math.max(0,...(G.checkpoint?.teams[i]?.results||[]).map(x=>x.raw)):0
+   const results=rows.map((x,i)=>({...x,name:G.teams[i].name,teamIndex:i})).sort((x,y)=>y.total-x.total||peak(y.teamIndex)-peak(x.teamIndex)||seat(x.teamIndex)-seat(y.teamIndex))
    results.forEach((r,j)=>r.reward=rewards[j])
    delete G.pending128;collect54({results});rest13()
   })
  }
  window.sdRoom={classGate:room.classGate128,post,group,pick,seat,local,source,results,bot:i=>!!room.p[seat(i)].bot,random:key=>{let x=31;for(const c of room.code+key)x=Math.imul(x^c.charCodeAt(0),16777619);return ((x^(x>>>16))>>>0)/4294967296},waiting:()=>busy.size>0,
+  photoDoc:room.photo23?photoDocument23:null,
+  photoSave(s,pending){
+   // Reattach the large portraits from the roster on reload.
+   G.checkpoint={round:s.round,busy:false,talent:-1,pose:0,power:-1,gradeMode:false,shot:null,pendingPhoto23:pending,
+    teams:s.teams.map(({avatar,roster,...team})=>structuredClone(team))}
+   save()
+  },
   coaching(){
    delete G.training23
    G.waitClass128=true
@@ -93,4 +104,61 @@ function connect128(room,token,order,bar){
     delete G.start128;G.trainedRound28=campaignNo54();go(stage)
    })
   }}
+}
+
+// Installed in the Mission 1 frame only for rooms speaking the per-shot protocol.
+function photo23(){
+ const net=parent.sdRoom
+ const runIntro=campaignCutscene,runBrief=briefing
+ campaignCutscene=function(idx=0){if(idx)return runIntro(idx);net.group('photointro',[true,true,true],()=>runIntro(0))}
+ briefing=function(){net.group('photobrief',[true,true,true],()=>runBrief())}
+ const localChoose=choose,localStart=startRound,localSpin=spin,localFinal=final
+ let opened=0
+ const gate=(key,next)=>net.group(key+S.round,[true,true,true],next)
+ choose=function(){
+  if(opened===S.round)return localChoose()
+  gate('photoopen',()=>{opened=S.round;S.shot=null;localChoose()})
+ }
+ startRound=function(){
+  if(S.busy||!S.shot)return
+  clearSelectionClock()
+  gate('photoready',()=>{S.teams.forEach(t=>t.ready=true);localStart()})
+ }
+ spin=function(token){gate('photospin',()=>localSpin(token))}
+ final=function(){gate('photofinal',localFinal)}
+ // Only the host simulates Nova. A human seat always supplies its own record.
+ const complete=()=>S.teams.every((t,i)=>net.source(i)!==net.seat(0)||t.done)
+ roundResults=function(){
+  if(!S.busy||!complete())return
+  const rows=S.teams.map(t=>({results:t.results,magic:t.magic,used:t.used,last:t.last,feedback:t.feedback}))
+  net.photoSave(S,true)
+  net.group('photoscore'+S.round,rows,all=>{
+   S.teams.forEach((t,i)=>{
+    const r=all[i]
+    Object.assign(t,r,{done:true,total:Math.round(r.results.reduce((n,x)=>n+x.score,0)*10)/10})
+   })
+   net.photoSave(S,false)
+   soloRoundResults()
+  })
+ }
+ window.photoComplete23=complete
+}
+function photoDocument23(html){
+ function edit(old,value){
+  if(!html.includes(old))throw Error('Missing photo hook: '+old)
+  html=html.replaceAll(old,()=>value)
+ }
+ edit('if(i&&now>=botReadyAt[i])','if(i&&parent.sdRoom.bot(i)&&now>=botReadyAt[i])')
+ edit('S.teams.every(t=>t.ready)&&S.shot','S.teams[0].ready&&S.shot')
+ edit('คู่แข่ง AI จำลอง','รอผู้เล่นจริงทุกค่าย')
+ edit('i++)simulateBot(S.teams[i],i,token)','i++)if(parent.sdRoom.bot(i)&&parent.sdRoom.seat(0)===0)simulateBot(S.teams[i],i,token)')
+ edit('if(S.teams.every(t=>t.done))roundResults()', 'if(window.photoComplete23())roundResults()')
+ edit("if(linkedSeason)parent.postMessage({type:'MW_CHECKPOINT',state:S,season:linkedSeason},'*');",'')
+ edit('if(mpChild){mpWaitRound();}else if(S.round>=5)', 'if(S.pendingPhoto23){delete S.pendingPhoto23;S.busy=true;roundResults()}else if(S.round>=5)')
+ edit('Math.max(...a.results.map(r=>r.raw)))','Math.max(...a.results.map(r=>r.raw))||a.colorIndex-b.colorIndex)')
+ edit('sort((a,b)=>b.total-a.total);','sort((a,b)=>b.total-a.total||a.colorIndex-b.colorIndex);')
+ edit("$('skipReveal').onclick=reveal;", "$('skipReveal').hidden=true;")
+ edit("if(!winner){S.reveal=0;showReveal()}else finalSummary()", "$('revealNext').disabled=true;parent.sdRoom.group('photoreveal'+i,[true,true,true],()=>{if(!winner){S.reveal=0;showReveal()}else finalSummary()})")
+ edit('\nintro();','\n('+photo23.toString()+')();\nintro();')
+ return html
 }

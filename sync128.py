@@ -158,6 +158,8 @@ def wire(doc):
     patch("target=rnd(0,(spots||2)-1)","target=window.sdRoom?Math.floor((spots||2)*sdRoom.random('ring'+f.i)):rnd(0,(spots||2)-1)")
     patch("if(!livePlayer&&!ring&&ms>=step)", "if(!livePlayer&&!ring&&ms>=step&&(!window.sdRoom||sdRoom.bot(owner(j))))")
     patch("function openDev(){","function openDev(){if(window.sdRoom){alert('เปิดหน้าทดลองแยกจากห้องออนไลน์ที่หน้าหลัก');return}")
+    expr='new TextDecoder().decode(Uint8Array.from(atob(campaignNo54()===2?runway64:campaign64),c=>c.charCodeAt(0)))'
+    patch('frame.srcdoc='+expr,'const page23='+expr+';frame.srcdoc=campaignNo54()===1&&window.sdRoom?.photoDoc?sdRoom.photoDoc(page23):page23')
     return doc
 
 def wardrobe(db,s,seat,b,t):
