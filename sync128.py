@@ -13,6 +13,7 @@ def meet(db,s,seat,b,t):
         return x is None or isinstance(x,(float,int)) and math.isfinite(x) and abs(x)<1e12
     if not isinstance(data,dict) or not set(data)<=({str(seat)}|{str(i) for i,p in enumerate(s['p']) if seat==0 and p.get('bot')}) or not safe(data):raise ValueError('ข้อมูลไม่ถูกต้อง')
     db.execute('CREATE TABLE IF NOT EXISTS stage128(room TEXT,phase TEXT,seat INTEGER,move TEXT,at INTEGER,PRIMARY KEY(room,phase,seat))')
+    if s['code']=='E7DC05' and b.get('filmReset24') is True:key='film24:'+key
     k=(s['code'],key)
     db.execute('INSERT OR IGNORE INTO stage128 VALUES(?,?,?,?,?)',(*k,seat,json.dumps(data,ensure_ascii=False),t))
     rows=db.execute('SELECT seat,move,at FROM stage128 WHERE room=? AND phase=? ORDER BY at,seat',k).fetchall()
@@ -43,8 +44,34 @@ def wire(doc):
     if(window.sdRoom&&!synced&&b?.phase==='judge')return sdRoom.pick('elim'+campaignNo54(),b.winner,id,x=>decide54(x,true,true));""")
     patch("function spell13(choice){","function spell13(choice,synced=false){")
     after("if(!b||b.phase!=='spell'||!['stress','grace'].includes(choice))return",""";if(window.sdRoom&&!synced)return sdRoom.pick('spell'+campaignNo54(),b.winner,choice,x=>spell13(x,true))""")
+    # M03: a persistent, independently positioned four-way control for both modes.
+    patch("""<div id="pad123">'+[...dirs].map((d,i)=>'<button id="arr123'+i+'" onclick="TVC.answer('+i+')">'+d+'</button>').join('')+'</div>""",
+    """<div id="direction24" role="group" aria-label="กดลูกศรตามลำดับ">'+['บน','ขวา','ล่าง','ซ้าย'].map((d,i)=>'<button type="button" id="arr123'+i+'" aria-label="'+d+'" disabled><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" style="transform:rotate('+(90*i)+'deg)"><path d="M16 27V5M6 15L16 5L26 15" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>').join('')+'</div>""")
+    patch(" x.scene=-1;paint123()", """ for(let i=0;i<4;i++)$('arr123'+i).onclick=()=>answer(i)
+ x.scene=-1;paint123()""")
+    patch(" $('film32').scrollIntoView?.({block:'center',behavior:'instant'})",""" const pad=$('direction24')
+ const rect=pad.getBoundingClientRect()
+ if(rect.top<0||rect.bottom>innerHeight||!x.j)pad.parentElement.scrollIntoView?.({block:'center',behavior:'instant'})""")
+    patch("function active123(x,t)", """document.addEventListener('keydown',e=>{
+ const i=['ArrowUp','ArrowRight','ArrowDown','ArrowLeft'].indexOf(e.key)
+ if(i<0||!job||!$('direction24')||e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||document.querySelector('dialog[open]')||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return
+ e.preventDefault()
+ if(!e.repeat)answer(i)
+})
+function active123(x,t)""")
+    patch(" if(!job)return\n step123()", """ if(!job)return
+ if(['take','practice'].includes(f.phase)&&(!$('direction24')||[0,1,2,3].some(i=>!$('arr123'+i)))){show123();return}
+ step123()""")
+    patch(" job=data.job;show123()", """ if(!Array.isArray(data.job.seq)||data.job.seq.length!==lens[data.job.j]||!Number.isFinite(data.job.open)||!Number.isFinite(data.job.span))return false
+ job=data.job;show123()""")
+    patch(" }catch{return false}\n}\nlet s,f,me,net,key=", " }catch{job=null;return false}\n}\nlet s,f,me,net,key=")
+    patch("let k=(s.code||'solo')+f.phase+f.start+me","let k=(window.sdRoom?window.roomKey128:(s.code||'solo'))+f.phase+f.start+me")
+    patch("let data=JSON.parse(sessionStorage.getItem('mw33:'+key))", """let data=JSON.parse(sessionStorage.getItem('mw33:'+key))
+ let legacy='solo'+f.phase+f.start+me
+ if(!data&&window.sdRoom){let old=JSON.parse(sessionStorage.getItem('mw33:'+legacy));if(old?.key===legacy)data={...old,key}}""")
     # Mission 3
     patch("function phase(k){\n if(k==='nominate')","""function phase(k,shared=false){
+ if(window.sdRoom&&!shared&&G.filmReset24&&k==='take')return sdRoom.group('filmstart'+f.round,[true,true,true],()=>phase(k,true))
  if(window.sdRoom&&!shared&&k==='walk')return sdRoom.group('filmnom',s.teams.map((t,i)=>f.nom[i]??(f.rank[0]!==i?fallback(i):null)),xs=>{f.nom=xs;phase(k,true)})
  if(k==='nominate')""")
     patch("function send(a,value){\n if(net)return mpAction", """function send(a,value,shared=false){

@@ -42,7 +42,7 @@ function connect128(room,token,order,bar){
   for(;;){
    try{
     const sent=performance.now()
-    q=await post({op:'meet',phase,move})
+    q=await post({op:'meet',phase,move,filmReset24:!!G.filmReset24})
     latency=(performance.now()-sent)/2
     if(q.values)break
     const names=room.p.filter((x,i)=>!x.bot&&!q.arrived.includes(i)).map(x=>x.name)

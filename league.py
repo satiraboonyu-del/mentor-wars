@@ -249,6 +249,15 @@ def recruit_tick(s,t):
         return phase(s,'fill',t,30)
     phase(s,'confirm',t,12)
 
+def restart_film24(db,s):
+    if s['code']!='E7DC05' or not s.get('live128') or s['k']!='native128':return None
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stage128'").fetchone():return None
+    rows=db.execute("SELECT phase,move FROM stage128 WHERE room=? AND phase IN ('academy3','results1','results2')",(s['code'],)).fetchall()
+    data={}
+    for phase,move in rows:data.setdefault(phase,{}).update(json.loads(move))
+    seats={str(i) for i in range(len(s['p']))}
+    if all(set(data.get(k,{}))==seats for k in ('academy3','results1','results2')):return data
+
 def dispatch(path,b,token):
     code=str(b.get('code','')).upper()
     op=b.get('op')
@@ -399,4 +408,5 @@ def dispatch(path,b,token):
         if s['k'] in bars:out['wave']=wave(s,p)
         if s['k'] in ('cue','interview') and t-s['start']>=s['mask']:out['pattern']=[-1]*len(s['pattern'])
         if s['k']=='result' and s['m']==8 or s['k']=='end':out['totals']=[total(x) for x in s['p']]
+        if code=="E7DC05" and op=="poll":out["restartFilm24"]=restart_film24(db,s)
         return out

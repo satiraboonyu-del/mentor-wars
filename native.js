@@ -13,6 +13,38 @@ if(!qs.has('online')){
  if(G.stage==='setup')app.append(nav)
  return
 }
+function restartFilm24(game,room,order,stored,key){
+ if(room.code!=='E7DC05'||!room.live128||game.filmReset24)return
+ const data=room.restartFilm24
+ const local=game.stage==='pending3'&&game.campaignNo54===3
+ if(!data&&!local)return
+ if(stored){
+  const copy=key+':before-film24'
+  if(!localStorage.getItem(copy))localStorage.setItem(copy,JSON.stringify(stored))
+ }
+ const history=(game.history54||[]).filter(x=>x.no<3)
+ for(const no of [1,2]){
+  if(history.some(x=>x.no===no)||!data)continue
+  const results=order.map((seat,i)=>({...data['results'+no][seat],teamIndex:i,name:game.teams[i].name}))
+  results.sort((a,b)=>b.total-a.total||order[a.teamIndex]-order[b.teamIndex])
+  results.forEach((x,i)=>x.rank=i+1)
+  history.push({no,results})
+ }
+ game.teams.forEach((t,i)=>{
+  const roster=data?.academy3[order[i]]
+  if(roster)t.members=roster.map(x=>{
+   const p=t.members.find(y=>y.id===x.id)||game.pool.find(y=>y.id===x.id)
+   if(!p)throw Error('Missing M3 member')
+   const member={...p,...x}
+   delete member.guest35
+   member.edge=(member.edge||0)-(member.rally38||0)-(member.morale38||0)
+   delete member.rally38;delete member.morale38
+   return member
+  })
+ })
+ for(const k of ['film','training23','start128','pending128','waitClass128','black54','results','zero','b57','film66','semi7','finalists66'])delete game[k]
+ Object.assign(game,{stage:'pending3',campaignNo54:3,history54:history,checkpoint:null,filmReset24:true,waitFilm24:true})
+}
 window.beginNative128=(room,token)=>{
  if(window.nativeStarted)return
  window.nativeStarted=true
@@ -29,10 +61,15 @@ window.beginNative128=(room,token)=>{
  try{stored=JSON.parse(localStorage.getItem(key))}catch{}
  const fresh={stage:'academy',name:own.name,profile:own.profile,avatar:own.avatar,colorIndex:me,teams,pool,index:pool.length,scouts:0,seen:[],tp:20,checkpoint:null,campaignNo54:1,history54:[],host125:true,roster113:teams.map(t=>t.members.map(p=>p.id)),acadTab46:'class',classDone51:false}
  G=stored?.teams?.length===3&&stored.stage!=='setup'?stored:fresh
+ restartFilm24(G,room,order,stored,key)
  draft={colorIndex:me,avatar:own.avatar,avatarIndex:own.avatarIndex}
  document.body.classList.remove('league');app.classList.remove('recruiting128');app.removeAttribute('data-verbatim')
  for(const id of ['bar8','menu7','back7','saved'])if($(id))$(id).style.display=''
  if(room.live128){for(const id of ['fav8','fillDialog50'])if($(id)?.open)$(id).close();const status=document.createElement('button');document.querySelector('header').append(status);connect128(room,token,order,status);save()
+ if(G.waitFilm24){
+  sdRoom.group('restartfilm',[true,true,true],()=>{delete G.waitFilm24;save();render()})
+  return
+ }
  if(G.stage==='academy'&&G.waitClass128)return sdRoom.coaching()
  const resume=G.pending128
  if(resume?.mission===campaignNo54()&&G.stage==='campaign'){sdRoom.results(resume.data,resume.shield);return}
