@@ -590,9 +590,11 @@ def full129(developer=False):
     from sync128 import wire
     from upgrade34 import upgrade
     doc=upgrade(wire(doc))
+    from demo import demo
     doc=doc.replace("new URLSearchParams(location.search).has('trial128')?", "['trial128','developer'].some(k=>new URLSearchParams(location.search).has(k))?")
     if not developer:
-        doc=doc[:doc.index('function openDev(){')]+'function openDev(){location.assign("/v2?developer=1")}\n'+doc[doc.index('function photoLab12(id)'):]
+        doc=doc[:doc.index('function openDev(){')]+'function openDev(){location.assign("/v2")}\n'+doc[doc.index('function photoLab12(id)'):]
+    doc=demo(doc)
     doc=doc.replace('<header>','<style>'+(ROOT/'ui34.css').read_text()+'</style><header>',1)
     script='window.developer30='+str(developer).lower()+';\n'+(ROOT/'bridge.js').read_text()+'\n'+(ROOT/'native.js').read_text()+'\n'+(ROOT/'league.js').read_text()+'\n;'+(ROOT/'ui34.js').read_text()
     doc=doc.replace('<header>',MOBILE129+'<style>'+(ROOT/'league.css').read_text()+'</style><header>',1)
@@ -923,8 +925,10 @@ class Handler(BaseHTTPRequestHandler):
         u=urlparse(self.path)
         query=parse_qs(u.query,keep_blank_values=True)
         testing='trial128' in query or 'developer' in query
-        developer=gate29.valid(self)
-        if testing and not developer:return gate29.gate(self,u.path)
+        developer=False
+        if testing:self.send_error(404);return
+        if u.path=="/studio-demo.webp":return gate29.send(self,200,(ROOT/"studio-demo.webp").read_bytes(),"image/webp")
+        if u.path not in ("/","/v2","/v2/") and not u.path.startswith(("/art34/","/portrait/")):self.send_error(404);return
         if __import__('re').fullmatch(r'/art34/(?:d[0-7]-[0-3]|stage[02458]|show[012])\.webp',u.path):
             return gate29.send(self,200,(ROOT/u.path[1:]).read_bytes(),'image/webp')
         if u.path.startswith('/portrait/'):return gate29.photo(self,u.path,DB_PATH)
@@ -947,12 +951,14 @@ class Handler(BaseHTTPRequestHandler):
         if u.path not in files:self.send_error(404);return
         p=ROOT/files[u.path];d=live_index().encode('utf-8') if p.name=='index.html' else p.read_bytes();self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8' if p.suffix=='.html' else 'text/javascript; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(d)));self.end_headers();self.wfile.write(d)
     def do_POST(self):
-        if self.path=="/unlock":return gate29.gate(self,self.path)
+        if self.path!="/api/v129":return self.send_error(404)
         try:
             size=int(self.headers.get('Content-Length',0));require(0<size<(1500000 if self.path=="/api/v129" else 100000));b=json.loads(self.rfile.read(size))
             if self.path=='/api/v129':
                 import league
                 require(isinstance(b,dict))
+                if b.get("op") in ("create","replay"):b.update(live128=True,useNative=False)
+                if b.get("op")=="meet" and __import__("re").match(r"(break3|academy[4-8]|coaching[4-8]|zero|battle|heart|stride|pose|show|introfinal)",str(b.get("phase"))):return self.reply(403,dict(error="Demo ends at Mission 3"))
                 if b.get('op')=='start' and b.get('practice') is True and not gate29.valid(self):return self.reply(403,dict(error='เฉพาะผู้พัฒนา'))
                 self.reply(200,league.dispatch(DB_PATH,b,self.headers.get('Authorization','').removeprefix('Bearer ')))
             else:self.api('POST',b)

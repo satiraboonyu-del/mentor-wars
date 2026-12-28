@@ -1,5 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
+COPY demo.py thanks.js studio-demo.webp ./
 COPY art34/ ./art34/
 COPY upgrade34.py child34.js styling34.js ui34.js ui34.css ./
 COPY gate29.py bridge.js sync128.py native.js league.py league.js league.css star128.gz heart78.py game78.gz ASSET*.webp ./

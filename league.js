@@ -3,7 +3,7 @@ const url=new URLSearchParams(location.search)
 if(!url.has('online')){
  if(G.stage!=='setup'){
   const a=document.createElement('button')
-  a.className='online129';a.textContent='Multiplayer 1–8';a.onclick=()=>location.assign('/v2?online=1')
+  a.className='online129';a.textContent='Multiplayer 1–3';a.onclick=()=>location.assign('/v2?online=1')
   document.querySelector('header')?.appendChild(a)
  }
  return
@@ -31,7 +31,7 @@ function entryId(){return globalThis.crypto?.randomUUID?.()||Array.from(globalTh
 document.body.classList.add('league')
 app.hidden=false;frame.hidden=true
 for(let id of ['bar8','menu7','back7','saved'])if($(id))$(id).style.display='none'
-$('status').textContent='ONLINE · 1–8'
+$('status').textContent='ONLINE · 1–3'
 app.setAttribute('data-verbatim','')
 function readSkills(){return Object.fromEntries(AXES.map(([k])=>[k,+$('mp'+k).value]))}
 function skillBoard(){
@@ -155,11 +155,6 @@ function footer(){
   el.appendChild(replay)
  }
  app.appendChild(el)
- if(!state&&!invite){
-  const dev=document.createElement('button')
-  dev.textContent='ผู้พัฒนา';dev.style.cssText='display:block;margin:28px auto;font-size:13px;color:#c0b8ce;background:transparent;border:0'
-  dev.onclick=()=>location.assign('/v2?developer=1');app.appendChild(dev)
- }
  $('return129').onclick=()=>{session('sd129entry',null);location.assign('/v2')}
  if($('resume129'))$('resume129').onclick=()=>location.assign('/v2?online=1&room='+encodeURIComponent(last))
 }
@@ -415,7 +410,7 @@ function task(){
  let s=state,{k,m,j}=s,p=s.p[s.me]
  const card=(i,sub='')=>image(i)+names[i]+'<small>'+sub+'</small>'
  if(k==='lobby'&&s.replayLobby)return '<h2>MISSION 01 · ICONIC SHOT</h2><p>ค่ายเดิม · เริ่มคะแนนใหม่ · ห้อง '+s.code+'</p><p>ให้เพื่อนเปิดสำเนาจากห้องเดิมก่อนเริ่ม</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>':'รอเจ้าของห้องเริ่ม')
- if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':s.live128?'<p>V3.4 · V128 ออนไลน์</p>':'<p>V3.4 · ห้องรุ่นเดิม</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>'+(s.live128&&window.developer30?'<button id="fast128" class="wide129">ซ้อมออนไลน์ · จัดค่ายอัตโนมัติ เริ่ม Mission 1</button>':''):'รอเจ้าของห้องเริ่มซีซัน')
+ if(k==='lobby')return (s.useNative?'<p>V128 · เล่นแยกค่ายหลังประมูล เทียบคะแนนร่วมกัน</p>':s.live128?'<p>DEMO · Mission 1–3</p>':'<p>V3.4 · ห้องรุ่นเดิม</p>')+'<div class="skills129">'+AXES.map(([key,n,em])=>'<span>'+em+' '+(key==='g'?'สมาธิ':n)+' '+(p.profile?.[key]??65)+'</span>').join('')+'</div><h1 style="letter-spacing:.16em">'+s.code+'</h1><button id="copy129">คัดลอกลิงก์ชวนเพื่อน</button><p>รอเพื่อนเข้าห้อง · เริ่มตอนมี 2 คน ระบบจะเพิ่ม AI</p>'+(s.me===0?'<button id="start129" class="gold wide129">เริ่มซีซัน</button>'+(s.live128&&window.developer30?'<button id="fast128" class="wide129">ซ้อมออนไลน์ · จัดค่ายอัตโนมัติ เริ่ม Mission 1</button>':''):'รอเจ้าของห้องเริ่มซีซัน')
  if(k==='scout')return '<p>ประมูลตามลำดับนี้ · คนละ 10,000 G · ครบค่ายละ 4 คน</p><div class="grid129 four129">'+s.deck.map(i=>'<div class="mini129">'+card(i)+'</div>').join('')+'</div>'
  if(k==='auction')return stage(image(s.lot),names[s.lot]+' · '+(j+1)+'/12')+'<h2 id="price129"></h2><div id="bid129">'+[100,500,1000].map(v=>btn('+'+cash(v),v,'gold')).join('')+'</div><p>งบ '+cash(p.cash)+' G · '+p.stars.map(i=>names[i]).join(' / ')+'</p><small>บิดช่วง 3 วินาทีสุดท้าย ต่อเวลาเป็น 4 วินาที</small>'
  if(k==='academy'){
