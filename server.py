@@ -577,7 +577,7 @@ def full129(developer=False):
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
     button='<button class="online129" onclick="location.assign(\'/v2?online=1\')">✦ Multiplayer · Mission 1–8</button>'
-    doc=doc.replace('V128 TEST MODE','V3.0 • MULTIPLAYER').replace(trial,button,1)
+    doc=doc.replace('V128 TEST MODE','V3.3 • MULTIPLAYER').replace(trial,button,1)
     doc=doc.replace('<button onclick="openDev()" style="border-color:#e9bc70">ทดลองแต่ละด่าน</button>', '')
     start=doc.index('function opening7(){')
     end=doc.index('</section>`}',start)+len('</section>')
@@ -600,7 +600,7 @@ def full129(developer=False):
 def entry129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    rooms='''<button class="online129" onclick="location.assign('/v2?online=1')">V3.0 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
+    rooms='''<button class="online129" onclick="location.assign('/v2?online=1')">V3.3 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
     return gzip.compress(doc.replace(trial,rooms+trial,1).replace('<header>',MOBILE129+'<header>',1).encode(),2)
 
 @functools.lru_cache(maxsize=1)
