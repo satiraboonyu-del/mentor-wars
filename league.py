@@ -333,11 +333,20 @@ def dispatch(path,b,token):
             check(s.get('roomFirst') and s['k']=='lobby','ห้องนี้เริ่มแล้ว')
             avatar=b.get('avatar')
             name=str(b.get('name','')).strip()[:22]
-            check(type(avatar)==int and 0<=avatar<8)
+            check(type(avatar)==int and 0<=avatar<=8)
+            if avatar==8:check(isinstance(b.get('pictures29'),list) and len(b['pictures29'])==5 and b['pictures29'][0],'กรุณาใส่รูปทั่วไป')
             check(p['avatar'] in (None,avatar),'ยืนยัน Director ไปแล้ว')
-            check(all(x is p or x['avatar']!=avatar for x in s['p']),'มีคนเลือก Director นี้แล้ว กรุณาเลือกใหม่')
+            check(all(avatar==8 or x is p or x['avatar']!=avatar for x in s['p']),'มีคนเลือก Director นี้แล้ว กรุณาเลือกใหม่')
             check(name and name!='AI • Nova' and all(x is p or x['name']!=name for x in s['p']),'กรุณาใช้ชื่อที่ไม่ซ้ำ')
-            if p['avatar'] is None:p.update(name=name,avatar=avatar,profile=skills(b.get('profile')),pictures29=pictures29(db,b.get('pictures29')))
+            if p['avatar'] is None:
+                pics=pictures29(db,b.get('pictures29'))
+                if pics and pics[0]:
+                    for peer in s['p']:
+                        photo=(peer.get('pictures29') or [None])[0]
+                        if photo:
+                            same=db.execute('SELECT a.data=b.data FROM portraits29 a, portraits29 b WHERE a.id=? AND b.id=?',(pics[0][10:],photo[10:])).fetchone()
+                            check(not same or not same[0],'รูปนี้ถูกเลือกแล้ว กรุณาเปลี่ยนรูป')
+                p.update(name=name,avatar=avatar,profile=skills(b.get('profile')),pictures29=pics)
         if op=='wardrobe':
             from sync128 import wardrobe
             return wardrobe(db,s,me,b,t)
@@ -381,7 +390,7 @@ def dispatch(path,b,token):
         if op=='start' and s['i']==-1:
             check(me==0 and len(s['p'])>=2,'รอผู้เล่นอย่างน้อย 2 คน')
             used={x['avatar'] for x in s['p']}
-            if s.get('roomFirst'):check(None not in used and len(used)==len(s['p']),'รอทุกคนยืนยัน Director')
+            if s.get('roomFirst'):check(None not in used and len(used-{8})==sum(x['avatar']!=8 for x in s['p']),'รอทุกคนยืนยัน Director')
             if len(s['p'])==2:s['p'].append(dict(player('AI • Nova',next(i for i in reversed(range(8)) if i not in used)),bot=True))
             if s.pop('replayLobby',False):
                 if s.get('live128'):s.update(k='native128',i=10000,end=0,start=t,m=1)

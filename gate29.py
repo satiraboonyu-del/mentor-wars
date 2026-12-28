@@ -30,18 +30,19 @@ def gate(h,path):
         password=parse_qs(h.rfile.read(n).decode(errors='ignore')).get('pass',[''])[0]
         with lock:
             now=time.time()
-            a=attempts[ip]=[t for t in attempts.get(ip,[]) if t>now-60]
+            a=attempts[ip]=[t for t in attempts.get(ip,[]) if t>now-900]
             if len(attempts)>4096:attempts.popitem(last=False)
-            if len(a)>=8:return h.reply(429,dict(error='ลองใหม่ในอีก 1 นาที'))
+            if len(a)>=10:return h.reply(429,dict(error='ล็อกหน้าผู้พัฒนาแล้ว กรุณาลองใหม่ใน 15 นาที'))
             a.append(now)
         if not secrets.compare_digest(hashlib.pbkdf2_hmac('sha256',password.encode(),b'star29beta',240000).hex(),'865cb8120774d477b1cf76d13e880a695b86dba392c3474982fd37491af07135'):
             return h.reply(403,dict(error='รหัสไม่ถูกต้อง'))
+        with lock:attempts.pop(ip,None)
         stamp=str(int(time.time())+3600)
         return send(h,200,b'{}','application/json','sd29='+stamp+'.'+sign(stamp)+'; HttpOnly; Path=/; SameSite=Lax; Secure; Max-Age=3600')
     if h.command!='GET' or path.startswith(('/api','/portrait/')):return h.reply(403,dict(error='กรุณารีเฟรชและใส่รหัสทดสอบ'))
     send(h,200,'''<!doctype html><html lang="th"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>STAR DYNASTY · Developer</title>
 <style>*{box-sizing:border-box}body{margin:0;color:#ffdf9e;background:radial-gradient(ellipse at top,#273753,#090c18 70%);display:grid;place-items:center;min-height:100svh;font:16px system-ui;text-align:center}form{width:min(87vw,390px)}small{letter-spacing:4px}h1{font:42px Georgia;letter-spacing:4px}input,button{font:inherit;width:100%;padding:14px;border:1px solid #926f45;border-radius:12px;margin:7px 0;text-align:center;background:#111628;color:white}button{background:linear-gradient(105deg,#ffebbd,#e8b76c);color:#221407;font-weight:bold;cursor:pointer}p{color:#ffc6bf;min-height:28px}</style>
-<form method=post action=/unlock><small>✦　DEVELOPER　✦</small><h1>STAR DYNASTY</h1><label>รหัสผู้พัฒนา<input type=password maxlength=60 required name=pass autocomplete=current-password></label><button>เลือกฉากทดสอบ　→</button><p role=alert></p><a style="color:#e0d4c9" href="/v2">← กลับหน้าหลัก</a></form><script>document.forms[0].onsubmit=async function(e){e.preventDefault();let b=this.querySelector('button');b.disabled=true;try{let r=await fetch('/unlock',{method:'POST',body:new URLSearchParams(new FormData(this))});if(r.ok)return location.reload();this.querySelector('p').textContent=(await r.json()).error}catch{this.querySelector('p').textContent='เชื่อมต่อไม่ได้ กรุณาลองอีกครั้ง'}finally{b.disabled=false}}</script></html>'''.encode())
+<form method=post action=/unlock><small>✦　DEVELOPER　✦</small><h1>STAR DYNASTY</h1><label>รหัสผู้พัฒนา<input type=password maxlength=60 required name=pass autocomplete=current-password></label><button>เลือกฉากทดสอบ　→</button><p role=alert></p><a style="color:#e0d4c9" href="/v2">← กลับหน้าหลัก</a></form><script>document.forms[0].onsubmit=async function(e){e.preventDefault();let b=this.querySelector('button');b.disabled=true;try{let r=await fetch('/unlock',{method:'POST',body:new URLSearchParams(new FormData(this))});if(r.ok)return location.reload();this.querySelector('p').textContent=(await r.json()).error;if(r.status===429){this.querySelector('input').disabled=true;b.hidden=true}}catch{this.querySelector('p').textContent='เชื่อมต่อไม่ได้ กรุณาลองอีกครั้ง'}finally{b.disabled=false}}</script></html>'''.encode())
 def allow_photos(h,obj):
     if not isinstance(obj,dict) or not obj.get("code"):return
     for player in obj.get("p",[]):

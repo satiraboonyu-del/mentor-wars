@@ -40,7 +40,7 @@ function connect128(room,token,order,bar){
   const label=phase.startsWith('break')||phase==='introfinal'?'พักระหว่างภารกิจ · คุณพร้อมแล้ว':quiet?'กำลังรับผลการแข่งขัน':phase.startsWith('photo')?'📷 Mission 1 · '+(phase.match(/[1-5]$/)?'ภาพ '+phase.slice(-1)+'/5':'เตรียมเริ่ม'):'✦'
   status(label+' · กำลังซิงก์ทุกค่าย · '+room.code)
   back.hidden=true
-  const later=setTimeout(()=>{back.hidden=false;if(!wait.open)wait.showModal()},quiet?22000:12000)
+  const later=setTimeout(()=>{back.hidden=false;if(!wait.open)wait.showModal()},phase.startsWith('pose')?135000:quiet?22000:12000)
   if(!quiet&&!wait.open)wait.showModal()
   let q,latency=0
   for(;;){
