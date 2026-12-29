@@ -577,7 +577,7 @@ def full129(developer=False):
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
     button='<button class="online129" onclick="location.assign(\'/v2?online=1\')">✦ Multiplayer · Mission 1–8</button>'
-    doc=doc.replace('V128 TEST MODE','V3.4 • MULTIPLAYER').replace(trial,button,1)
+    doc=doc.replace('V128 TEST MODE','V3.6 • MULTIPLAYER').replace(trial,button,1)
     doc=doc.replace('<button onclick="openDev()" style="border-color:#e9bc70">ทดลองแต่ละด่าน</button>', '')
     start=doc.index('function opening7(){')
     end=doc.index('</section>`}',start)+len('</section>')
@@ -590,10 +590,12 @@ def full129(developer=False):
     from sync128 import wire
     from upgrade34 import upgrade
     doc=upgrade(wire(doc))
+    from upgrade35 import upgrade as upgrade35
+    doc=upgrade35(doc)
     doc=doc.replace("new URLSearchParams(location.search).has('trial128')?", "['trial128','developer'].some(k=>new URLSearchParams(location.search).has(k))?")
     if not developer:
         doc=doc[:doc.index('function openDev(){')]+'function openDev(){location.assign("/v2?developer=1")}\n'+doc[doc.index('function photoLab12(id)'):]
-    doc=doc.replace('<header>','<style>'+(ROOT/'ui34.css').read_text()+'</style><header>',1)
+    doc=doc.replace('<header>','<style>'+(ROOT/'ui34.css').read_text()+'\n'+(ROOT/'ui35.css').read_text()+'</style><header>',1)
     script='window.developer30='+str(developer).lower()+';\n'+(ROOT/'bridge.js').read_text()+'\n'+(ROOT/'native.js').read_text()+'\n'+(ROOT/'league.js').read_text()+'\n;'+(ROOT/'ui34.js').read_text()
     doc=doc.replace('<header>',MOBILE129+'<style>'+(ROOT/'league.css').read_text()+'</style><header>',1)
     return gzip.compress(doc.replace('</script></html>','</script><script>'+script+'</script></html>').encode(),2)
@@ -602,7 +604,7 @@ def full129(developer=False):
 def entry129():
     doc=gzip.decompress((ROOT/'star128.gz').read_bytes()).decode()
     trial='<button onclick="openDev()">ทดลองแต่ละด่าน</button>'
-    rooms='''<button class="online129" onclick="location.assign('/v2?online=1')">V3.4 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
+    rooms='''<button class="online129" onclick="location.assign('/v2?online=1')">V3.6 · Multiplayer 1–8</button><button onclick="location.assign('/rooms#multiplayer')">Multiplayer เดิม · 1–6</button>'''
     return gzip.compress(doc.replace(trial,rooms+trial,1).replace('<header>',MOBILE129+'<header>',1).encode(),2)
 
 @functools.lru_cache(maxsize=1)
@@ -927,6 +929,10 @@ class Handler(BaseHTTPRequestHandler):
         if testing and not developer:return gate29.gate(self,u.path)
         if __import__('re').fullmatch(r'/art34/(?:d[0-7]-[0-3]|stage[02458]|show[012])\.webp',u.path):
             return gate29.send(self,200,(ROOT/u.path[1:]).read_bytes(),'image/webp')
+        if __import__('re').fullmatch(r'/(?:art36/d[0-7]-(?:[89]|1[0-9])\.webp|art35/(?:[rf][0-2]-[0-5]\.webp|hand-right\.png))',u.path):
+            f=ROOT/u.path[1:]
+            if not f.is_file():return self.send_error(404)
+            body=f.read_bytes();self.send_response(200);self.send_header('Content-Type','image/png' if f.suffix=='.png' else 'image/webp');self.send_header('Cache-Control','public, max-age=31536000, immutable');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body);return
         if u.path.startswith('/portrait/'):return gate29.photo(self,u.path,DB_PATH)
         if u.path=='/':self.send_response(302);self.send_header('Location','/v2');self.end_headers();return
         if u.path in ('/v2','/v2/','/v129','/v129/','/v128','/v128/','/rooms','/rooms/'):

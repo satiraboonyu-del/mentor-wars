@@ -36,11 +36,11 @@ function connect128(room,token,order,bar){
  async function join(phase,move,done){
   if(busy.has(phase))return
   busy.add(phase)
-  const quiet=/^(show|stride|pose)/.test(phase)
+  const councilWait=/^(bcut|bmessage)$/.test(phase),viewing=phase.startsWith('pose'),quiet=councilWait||/^(show|stride|pose)/.test(phase)
   const label=phase.startsWith('break')||phase==='introfinal'?'พักระหว่างภารกิจ · คุณพร้อมแล้ว':quiet?'กำลังรับผลการแข่งขัน':phase.startsWith('photo')?'📷 Mission 1 · '+(phase.match(/[1-5]$/)?'ภาพ '+phase.slice(-1)+'/5':'เตรียมเริ่ม'):'✦'
   status(label+' · กำลังซิงก์ทุกค่าย · '+room.code)
   back.hidden=true
-  const later=setTimeout(()=>{back.hidden=false;if(!wait.open)wait.showModal()},phase.startsWith('pose')?135000:quiet?22000:12000)
+  const later=councilWait||viewing?null:setTimeout(()=>{back.hidden=false;if(!wait.open)wait.showModal()},quiet?22000:12000)
   if(!quiet&&!wait.open)wait.showModal()
   let q,latency=0
   for(;;){
@@ -51,8 +51,9 @@ function connect128(room,token,order,bar){
     if(q.values)break
     const names=room.p.filter((x,i)=>!x.bot&&eligible(i)&&(phase!=='break5'||G.teams[local(i)].members.length)&&!q.arrived.includes(i)).map(x=>x.name)
     status(label+' · พร้อม '+q.arrived.length+'/'+q.count+' · รอ '+names.join(' และ ')+' · '+room.code)
+    if(councilWait&&$('councilWait35'))$('councilWait35').textContent='รอคำตัดสินจาก Director ผู้ชนะ · '+q.arrived.length+'/'+q.count
    }catch(e){status('กำลังเชื่อมต่อห้อง '+room.code+' ใหม่ · '+e.message);await pause(1400)}
-   await pause(quiet?300:550)
+   await pause(viewing?1250:councilWait?800:quiet?300:550)
   }
   await pause(Math.max(0,q.release-q.now-latency))
   clearTimeout(later);busy.delete(phase);if(wait.open)wait.close()
@@ -82,7 +83,12 @@ function connect128(room,token,order,bar){
    delete G.pending128;collect54({results});rest13()
   })
  }
- window.sdRoom={leader25:()=>local(leader()),classGate:room.classGate128,post,group,pick,seat,local,source,results,bot:i=>!!room.p[seat(i)].bot,random:key=>{let x=31;for(const c of room.code+key)x=Math.imul(x^c.charCodeAt(0),16777619);return ((x^(x>>>16))>>>0)/4294967296},waiting:()=>busy.size>0,
+ window.sdRoom={leader25:()=>local(leader()),classGate:room.classGate128,post,group,pick,seat,local,source,results,leaveEliminated(){
+  if(G.teams[0].members.length&&room.roster25?.[room.me]?.length!==0)return
+  if(!((G.stage==='battle'&&['door','end'].includes(G.b57?.phase))||G.campaignNo54>=6))return
+  save();try{const k='sd129:'+room.code;localStorage.removeItem(k);sessionStorage.removeItem(k);if(localStorage.getItem('sd129room')===room.code)localStorage.removeItem('sd129room');sessionStorage.removeItem('sd129entry')}catch{}
+  location.assign('/v2')
+ },bot:i=>!!room.p[seat(i)].bot,random:key=>{let x=31;for(const c of room.code+key)x=Math.imul(x^c.charCodeAt(0),16777619);return ((x^(x>>>16))>>>0)/4294967296},waiting:()=>busy.size>0,
   photoDoc:room.photo23?photoDocument23:null,
   photoSave(s,pending){
    // Reattach the large portraits from the roster on reload.

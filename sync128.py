@@ -20,7 +20,7 @@ def meet(db,s,seat,b,t):
         raise ValueError('ช่วงเกมไม่ถูกต้อง')
     data=b.get('move')
     active=list(range(len(s['p'])))
-    late=b.get('late25') is True
+    late=b.get('late25') is True or key=='break5'
     if late:
         if not re.fullmatch(r'(restartheart|coaching6|academy6|cast|hearttake|heart|finalist|boost|coach|readylook|order|stride|pose|introfinal|show|shownew|break)[0-9]*',key):raise ValueError('invalid phase')
         roster=after_five(db,s)
@@ -44,7 +44,7 @@ def meet(db,s,seat,b,t):
     rows=[row for row in rows if row[0] in humans]
     n=len(humans)
     ready=len(rows)==n
-    return dict(arrived=[r[0] for r in rows],count=n,now=t,release=(rows[-1][2] if rows else t)+(350 if b['phase'].startswith('show') else 900),values={i:json.loads(v) for i,v,_ in rows} if ready else None)
+    return dict(arrived=[r[0] for r in rows],count=n,now=t,release=(rows[-1][2] if rows else t)+(350 if b['phase'].startswith(('show','pose')) else 900),values={i:json.loads(v) for i,v,_ in rows} if ready else None)
 
 def wire(doc):
     # Fail at build/test time if a V128 hook moves.

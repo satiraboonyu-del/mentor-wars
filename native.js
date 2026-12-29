@@ -82,6 +82,12 @@ window.beginNative128=(room,token)=>{
  document.body.classList.remove('league');app.classList.remove('recruiting128');app.removeAttribute('data-verbatim')
  for(const id of ['bar8','menu7','back7','saved'])if($(id))$(id).style.display=''
  if(room.live128){for(const id of ['fav8','fillDialog50'])if($(id)?.open)$(id).close();const status=document.createElement('button');document.querySelector('header').append(status);connect128(room,token,order,status);save()
+ if((G.campaignNo54>=6||G.stage==='battle'&&['door','end'].includes(G.b57?.phase))&&((room.roster25&&room.roster25[me]?.length===0)||!G.teams[0].members.length)){
+   app.hidden=false;frame.hidden=true
+   app.innerHTML='<section class="blackHero54"><small>THE STAR COUNCIL</small><h1>จบการแข่งขันของค่ายคุณ</h1><p>ดาวรุ่งในค่ายตกรอบทั้งหมดแล้ว คุณสามารถออกจากห้องโดยไม่กระทบผู้เล่นคนอื่น</p><button class="gold" onclick="sdRoom.leaveEliminated()">ออกจากห้อง</button></section>'
+   return
+ }
+
  if(G.waitHeart25){
   sdRoom.group('restartheart',G.teams.map(t=>t.members.map(({id,s,other,ego})=>({id,s,other,ego}))),rows=>{
    rows.forEach((row,i)=>row.forEach(x=>Object.assign(G.teams[i].members.find(p=>p.id===x.id),x)))
